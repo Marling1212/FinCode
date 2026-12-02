@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-B2 出口收款改期重算｜Fincode_43 原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice space-between">
+      <div>
+        <strong>核心驗證目標（報告 p.13）：</strong>8 個合成出口格式案例在三種固定匯率／延後情境下與獨立算表完全一致；防重複計入已付部分並提前預警週別資金缺口，<strong>不代簽、換匯或成交</strong>。
+      </div>
+      <div class="row">
+        <label class="subtext">情境模擬：</label>
+        <select id="scenarioSelect" style="padding:5px 8px;border-radius:6px;border:1px solid var(--border);">
+          <option value="BASE_DELAY">情境一：依買方改期 (USD/TWD 32.0)</option>
+          <option value="STRESS_DELAY">情境二：再延兩週＋升值 (31.2)</option>
+          <option value="PARTIAL_EARLY">情境三：部分早收＋走強 (32.6)</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="grid-4" id="kpiStrip"></section>
+    <section class="card stack" id="chartArea"></section>
+
+    <section class="split-main">
+      <aside class="card stack">
+        <h3>出口外幣訂單清單 (8 筆)</h3>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+      <section class="stack" id="detailPane"></section>
+    </section>
+  </main>
+
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar(
+      "d-b2",
+      "D-B2 出口收款改期重算 (Export Delay Reforecast)",
+      "AI Banking Agents · 78.5分"
+    );
+  </script>
+</body>
+</html>

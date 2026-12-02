@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-O1 Agent 採購預算與核銷｜Fincode_43 備選原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice">
+      <strong>第二梯隊備選／較不建議（報告 p.18 · 66.0分）：</strong>8 組含重送與部分履約案例均維持金額守恆。<strong>注意：</strong>報告已指出台灣目前符合條件之代理採購提案量可能為零，較不適合用於本次競賽主攻。
+    </section>
+    <section class="grid-4" id="kpiStrip"></section>
+    <section class="split-main">
+      <aside class="card stack">
+        <h3>虛構預算與核銷案例 (8 筆)</h3>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+      <section class="stack" id="detailPane"></section>
+    </section>
+  </main>
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar("d-o1", "D-O1 Agent 採購預算與核銷 (較不建議)", "Open Finance × AI · 66.0分");
+  </script>
+</body>
+</html>

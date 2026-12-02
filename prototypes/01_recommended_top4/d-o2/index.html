@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-O2 銀企資料交付驗收｜Fincode_43 原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice space-between">
+      <div>
+        <strong>核心驗證目標（報告 p.19）：</strong>12 組輸入「零漏重大單位／幣別及控制總額錯誤」，對照「傳統格式檢查」與「D-O2 語義驗收」。<strong>不執行銀行寫入</strong>，規格修正與放行仍由顧問／出納覆核。
+      </div>
+      <button class="btn btn-primary btn-sm" id="runAllBatchBtn">一鍵跑完 12 筆回歸對照</button>
+    </section>
+
+    <section class="grid-4" id="kpiStrip"></section>
+
+    <section class="split-main">
+      <aside class="card stack">
+        <div class="space-between">
+          <h3>合成測例清單 (12 筆)</h3>
+        </div>
+        <div class="pill-tabs">
+          <button class="pill-tab active" data-filter="all">全部 (12)</button>
+          <button class="pill-tab" data-filter="legacy_missed">傳統漏抓 (9)</button>
+          <button class="pill-tab" data-filter="clean">正常組 (2)</button>
+        </div>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+
+      <section class="stack" id="detailPane"></section>
+    </section>
+
+    <section class="card stack">
+      <h3>現場評審自由測試區：貼上自訂 ERP CSV 片段即時驗收</h3>
+      <div class="grid-2">
+        <textarea id="customCsvInput" rows="4" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;">受款戶名,帳號,幣別,金額(千元)
+測試供應商A,008123456789,TWD,100</textarea>
+        <div class="stack">
+          <div class="row">
+            <label class="subtext">批次控制總額(元)：</label>
+            <input id="customTotalInput" type="number" value="100000" class="mono" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;width:150px;" />
+            <button class="btn btn-primary" id="runCustomBtn">立即執行語義驗收</button>
+          </div>
+          <div id="customCsvResult" class="card-muted">點擊「立即執行語義驗收」查看單位與控制總額判斷結果。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar(
+      "d-o2",
+      "D-O2 銀企資料交付驗收 (Bank-ERP Data Acceptance)",
+      "Open Finance × AI · 82.5分"
+    );
+  </script>
+</body>
+</html>

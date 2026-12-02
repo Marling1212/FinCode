@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-B3 公告變更與規則驗收｜Fincode_43 備選原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice">
+      <strong>第二梯隊備選（報告 p.14 · 74.5分）：</strong>8 個案例皆綁定正確版本，測一筆未生效公告與一筆未核來源。<strong>沒有流程負責人時不得發布</strong>，且機器不能擔任規則批准人。
+    </section>
+    <section class="grid-4" id="kpiStrip"></section>
+    <section class="split-main">
+      <aside class="card stack">
+        <h3>公告與規則案例 (8 筆)</h3>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+      <section class="stack" id="detailPane"></section>
+    </section>
+  </main>
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar("d-b3", "D-B3 公告變更與規則驗收 (備選)", "AI Banking Agents · 74.5分");
+  </script>
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fincode_43｜臺大×華南黑客松 9 案分級原型總覽 Hub</title>
+  <link rel="stylesheet" href="./shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice">
+      <strong>今晚開會用 9 案分級總覽（Fincode_43 · 2026/12/02）：</strong>
+      為了兼顧所有組員偏好並節省討論時間，已將全部 9 案拆成兩個資料夾：
+      <strong><span class="mono">01_recommended_top4/</span>（★ 特別推薦：最適合 72hr 衝刺與 1 分鐘 Pitch）</strong> 與
+      <strong><span class="mono">02_secondary_candidates/</span>（△ 備選／較不建議：含各自落地或 Pitch 限制）</strong>。
+      全部原型皆為純模擬資料、零相依瀏覽器直接執行。
+    </section>
+
+    <section class="grid-4">
+      <div class="kpi">
+        <div class="kpi-label">已完成互動原型總數</div>
+        <div class="kpi-value">9 / 9 案（全覆蓋）</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">內建合成測例總數</div>
+        <div class="kpi-value">86 組測試案例</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">推薦主力（第一梯隊）</div>
+        <div class="kpi-value" style="color:var(--ok);">4 案（Top 4）</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">決賽繳交死線</div>
+        <div class="kpi-value">12/4（五）17:30</div>
+      </div>
+    </section>
+
+    <section class="stack">
+      <div class="space-between">
+        <h2 style="margin:0;color:var(--ok);">★ 第一梯隊：特別推薦首選（<span class="mono">01_recommended_top4/</span>）</h2>
+        <span class="badge badge-ok">痛點直覺 · 容易做出強 Demo · 適合 1 分鐘 Pitch</span>
+      </div>
+      <div class="grid-2">
+        <article class="card stack" style="border-top:4px solid var(--ok);">
+          <div class="space-between">
+            <div><span class="badge badge-ok">第 1 名 · 82.5 分</span> <span class="badge badge-neutral">Open Finance × AI</span></div>
+            <span class="mono">27 人時 · 12 測例</span>
+          </div>
+          <div>
+            <h2>D-O2 銀企資料交付驗收 (Bank-ERP Data Acceptance)</h2>
+            <p class="subtext">「兩個 ERP 都寫 100，一個是元、一個是千元」——銀行格式過了但語義錯了。在交付銀行前抓出單位、幣別、總額與欄位別名錯誤。</p>
+          </div>
+          <div class="space-between">
+            <span class="subtext">推薦理由：華南企金評審極有感，10 秒聽懂</span>
+            <a class="btn btn-primary" href="./01_recommended_top4/d-o2/index.html">開啟 D-O2 →</a>
+          </div>
+        </article>
+
+        <article class="card stack" style="border-top:4px solid var(--ok);">
+          <div class="space-between">
+            <div><span class="badge badge-ok">第 2 名 · 80.0 分</span> <span class="badge badge-neutral">AI Banking Agents</span></div>
+            <span class="mono">26 人時 · 12 測例</span>
+          </div>
+          <div>
+            <h2>D-B1 月結交接驗收 (Close Handoff Check)</h2>
+            <p class="subtext">前任在群組留「這筆只收一半」就離職。將散落對話的部分款、退款對回隔離帳套，嚴防跨帳套串帳與假關單。</p>
+          </div>
+          <div class="space-between">
+            <span class="subtext">推薦理由：職場寫實共鳴強，多模態好發揮</span>
+            <a class="btn btn-primary" href="./01_recommended_top4/d-b1/index.html">開啟 D-B1 →</a>
+          </div>
+        </article>
+
+        <article class="card stack" style="border-top:4px solid var(--ok);">
+          <div class="space-between">
+            <div><span class="badge badge-ok">第 3 名 · 79.0 分</span> <span class="badge badge-neutral">AI for Trust &amp; Safety</span></div>
+            <span class="mono">25 人時 · 12 測例</span>
+          </div>
+          <div>
+            <h2>D-T1 換帳核驗與首筆付款留證 (Payee Change Evidence)</h2>
+            <p class="subtext">供應商來信改收款帳號（BEC 詐騙高發點）。封鎖來信新管道，強制走舊主檔聯絡人雙人留證，不影響正常付款。</p>
+          </div>
+          <div class="space-between">
+            <span class="subtext">推薦理由：防詐故事張力最強、Pitch 最吸睛</span>
+            <a class="btn btn-primary" href="./01_recommended_top4/d-t1/index.html">開啟 D-T1 →</a>
+          </div>
+        </article>
+
+        <article class="card stack" style="border-top:4px solid var(--ok);">
+          <div class="space-between">
+            <div><span class="badge badge-ok">並列第 3 · 78.5 分</span> <span class="badge badge-neutral">AI Banking Agents</span></div>
+            <span class="mono">30 人時 · 8 測例</span>
+          </div>
+          <div>
+            <h2>D-B2 出口收款改期重算 (Export Delay Reforecast)</h2>
+            <p class="subtext">美元訂單延後且已收部分訂金。抽出信件改期條款、防重複入帳、重算 6 週現金流缺口與外匯 RM 待補文件。</p>
+          </div>
+          <div class="space-between">
+            <span class="subtext">推薦理由：帶圖表視覺衝擊強，直接切銀行外匯諮詢</span>
+            <a class="btn btn-primary" href="./01_recommended_top4/d-b2/index.html">開啟 D-B2 →</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="stack">
+      <div class="space-between">
+        <h2 style="margin:0;color:var(--warn);">△ 第二梯隊：其餘 5 案備選（<span class="mono">02_secondary_candidates/</span>）</h2>
+        <span class="badge badge-warn">較不建議黑客松首選（多機構依賴／市場量低／Demo 較平淡）</span>
+      </div>
+      <div class="grid-3">
+        <article class="card stack" style="border-top:4px solid var(--warn);">
+          <div class="space-between">
+            <span class="badge badge-neutral">74.5 分 · Banking</span>
+            <span class="mono">31 人時 · 8 測例</span>
+          </div>
+          <div>
+            <h3>D-B3 公告變更與規則驗收</h3>
+            <p class="subtext">將法規公告轉成有生效日與版本的回歸測例。<strong>限制：</strong>偏銀行內部法遵工具，欠實際行內系統較難展現商業吸睛度。</p>
+          </div>
+          <a class="btn" href="./02_secondary_candidates/d-b3/index.html">查看 D-B3 原型 →</a>
+        </article>
+
+        <article class="card stack" style="border-top:4px solid var(--warn);">
+          <div class="space-between">
+            <span class="badge badge-neutral">73.5 分 · Open Finance</span>
+            <span class="mono">33 人時 · 8 批次</span>
+          </div>
+          <div>
+            <h3>D-O3 分批出貨證據單</h3>
+            <p class="subtext">按批只揭露最少必要出口文件給銀行徵審並支援撤回。<strong>限制：</strong>牽涉船務/貨代/銀行三方，1 分鐘 Pitch 難講完且工時最高。</p>
+          </div>
+          <a class="btn" href="./02_secondary_candidates/d-o3/index.html">查看 D-O3 原型 →</a>
+        </article>
+
+        <article class="card stack" style="border-top:4px solid var(--warn);">
+          <div class="space-between">
+            <span class="badge badge-neutral">69.0 分 · Trust &amp; Safety</span>
+            <span class="mono">28 人時 · 10 測例</span>
+          </div>
+          <div>
+            <h3>D-T2 臨櫃關懷與正常客戶復原</h3>
+            <p class="subtext">集中分行關懷紀錄，讓誤傷正常客戶恢復服務免重講。<strong>限制：</strong>高度依賴銀行既有工單整合與分行實測，無銀行資料較難發揮。</p>
+          </div>
+          <a class="btn" href="./02_secondary_candidates/d-t2/index.html">查看 D-T2 原型 →</a>
+        </article>
+
+        <article class="card stack" style="border-top:4px solid var(--bad);">
+          <div class="space-between">
+            <span class="badge badge-bad">68.0 分 · Trust &amp; Safety</span>
+            <span class="mono">32 人時 · 8 測例</span>
+          </div>
+          <div>
+            <h3>D-T3 Agent 委任撤回回執</h3>
+            <p class="subtext">撤回 AI Agent 權限後追蹤兩個下游是否真的停讀。<strong>限制：</strong>偏底層 IAM／SDK 基礎設施，非多數銀行業務評審關注焦點。</p>
+          </div>
+          <a class="btn" href="./02_secondary_candidates/d-t3/index.html">查看 D-T3 原型 →</a>
+        </article>
+
+        <article class="card stack" style="border-top:4px solid var(--bad);">
+          <div class="space-between">
+            <span class="badge badge-bad">66.0 分 · Open Finance</span>
+            <span class="mono">31 人時 · 8 測例</span>
+          </div>
+          <div>
+            <h3>D-O1 Agent 採購預算與核銷</h3>
+            <p class="subtext">管理代理採購的虛擬預算保留、部分交貨與取消。<strong>限制：</strong>報告已明言「台灣符合條件的代理採購量可能為零」，商模落地難說服評審。</p>
+          </div>
+          <a class="btn" href="./02_secondary_candidates/d-o1/index.html">查看 D-O1 原型 →</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="card stack">
+      <div class="space-between">
+        <div>
+          <h2>今晚團隊投票計分板（9 案全列，依報告 p.21）</h2>
+          <p class="subtext">先看第一梯隊 4 案，若有偏好第二梯隊也可併同打分比較。</p>
+        </div>
+        <button class="btn btn-sm" id="resetVotesBtn">清除投票紀錄</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>梯隊</th>
+            <th>方案</th>
+            <th>賽道</th>
+            <th>報告基準分</th>
+            <th>模擬資料容易度 (1-5)</th>
+            <th>1分鐘 Pitch 亮點 (1-5)</th>
+            <th>週四前工程把握度 (1-5)</th>
+            <th>總分</th>
+          </tr>
+        </thead>
+        <tbody id="voteTableBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="./shared/ui.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar(
+      "hub",
+      "Fincode_43｜臺大×華南黑客松 9 案分級原型 Hub",
+      "R4.1-D 完整 9 案實作"
+    );
+
+    var candidates = [
+      { id: "D-O2", tier: "★ 推薦", name: "銀企資料交付驗收", track: "Open Finance × AI", base: 82.5 },
+      { id: "D-B1", tier: "★ 推薦", name: "月結交接驗收", track: "AI Banking Agents", base: 80.0 },
+      { id: "D-T1", tier: "★ 推薦", name: "換帳核驗與首筆付款留證", track: "AI for Trust & Safety", base: 79.0 },
+      { id: "D-B2", tier: "★ 推薦", name: "出口收款改期重算", track: "AI Banking Agents", base: 78.5 },
+      { id: "D-B3", tier: "△ 備選", name: "公告變更與規則驗收", track: "AI Banking Agents", base: 74.5 },
+      { id: "D-O3", tier: "△ 備選", name: "分批出貨證據單", track: "Open Finance × AI", base: 73.5 },
+      { id: "D-T2", tier: "△ 備選", name: "臨櫃關懷與正常客戶復原", track: "AI for Trust & Safety", base: 69.0 },
+      { id: "D-T3", tier: "△ 不建議", name: "Agent 委任撤回回執", track: "AI for Trust & Safety", base: 68.0 },
+      { id: "D-O1", tier: "△ 不建議", name: "Agent 採購預算與核銷", track: "Open Finance × AI", base: 66.0 }
+    ];
+
+    var STORAGE_KEY = "fincode43_hub_votes_v2";
+    function loadVotes() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (e) { return {}; }
+    }
+    function saveVotes(v) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(v)); } catch (e) {}
+    }
+
+    function renderTable() {
+      var votes = loadVotes();
+      var tbody = document.getElementById("voteTableBody");
+      tbody.innerHTML = candidates.map(function (c) {
+        var def = c.tier.indexOf("★") === 0 ? 4 : 2;
+        var v = votes[c.id] || { data: def, pitch: def, eng: def };
+        var sum = Number(v.data) + Number(v.pitch) + Number(v.eng);
+        var badge = c.tier.indexOf("★") === 0 ? window.HNUI.badge("ok", c.tier) : window.HNUI.badge("warn", c.tier);
+        return (
+          "<tr>" +
+          "<td>" + badge + "</td>" +
+          "<td><strong>" + c.id + "</strong> " + c.name + "</td>" +
+          "<td>" + c.track + "</td>" +
+          "<td class='mono'>" + c.base + "</td>" +
+          "<td><input type='number' min='1' max='5' value='" + v.data + "' data-id='" + c.id + "' data-field='data' style='width:60px;padding:4px;' /></td>" +
+          "<td><input type='number' min='1' max='5' value='" + v.pitch + "' data-id='" + c.id + "' data-field='pitch' style='width:60px;padding:4px;' /></td>" +
+          "<td><input type='number' min='1' max='5' value='" + v.eng + "' data-id='" + c.id + "' data-field='eng' style='width:60px;padding:4px;' /></td>" +
+          "<td><strong>" + sum + " / 15</strong></td>" +
+          "</tr>"
+        );
+      }).join("");
+
+      tbody.querySelectorAll("input").forEach(function (inp) {
+        inp.addEventListener("change", function () {
+          var id = inp.getAttribute("data-id");
+          var field = inp.getAttribute("data-field");
+          var val = Math.max(1, Math.min(5, Number(inp.value) || 1));
+          var all = loadVotes();
+          var def = id.match(/O2|B1|T1|B2/) ? 4 : 2;
+          if (!all[id]) all[id] = { data: def, pitch: def, eng: def };
+          all[id][field] = val;
+          saveVotes(all);
+          renderTable();
+        });
+      });
+    }
+
+    document.getElementById("resetVotesBtn").addEventListener("click", function () {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      renderTable();
+    });
+
+    renderTable();
+  </script>
+</body>
+</html>

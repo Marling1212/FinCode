@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-O3 分批出貨證據單｜Fincode_43 備選原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice">
+      <strong>第二梯隊備選（報告 p.20 · 73.5分）：</strong>8 個分批出貨案例總量與來源一致，驗證「字號／單價不外洩」與「撤回後越權新讀為零」。因牽涉船務、貨代、銀行多角色，1 分鐘 Pitch 難度較高。
+    </section>
+    <section class="grid-4" id="kpiStrip"></section>
+    <section class="split-main">
+      <aside class="card stack">
+        <h3>分批出貨清單 (8 批)</h3>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+      <section class="stack" id="detailPane"></section>
+    </section>
+  </main>
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar("d-o3", "D-O3 分批出貨證據單 (備選)", "Open Finance × AI · 73.5分");
+  </script>
+</body>
+</html>

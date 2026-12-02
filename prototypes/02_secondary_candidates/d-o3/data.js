@@ -1,0 +1,10 @@
+window.DO3_CASES = [
+  { id: "O3-01", orderId: "ORD-EXP-701", batchNo: "Batch 1 / 2", orderQty: 1000, batchQty: 600, remainingQty: 400, purpose: "銀行貿融批次押匯徵審", disclosedFields: ["品名", "本批數量 600", "發票日期", "裝箱毛重"], maskedFields: ["單價明細", "全廠合約總價", "他批客戶資訊"], status: "SHARED", unauthorizedReadsAfterRevoke: 0 },
+  { id: "O3-02", orderId: "ORD-EXP-701", batchNo: "Batch 2 / 2", orderQty: 1000, batchQty: 400, remainingQty: 0, purpose: "銀行貿融尾批核驗", disclosedFields: ["品名", "本批數量 400", "原產地碼"], maskedFields: ["第一批已押匯序號", "折讓條款"], status: "SHARED", unauthorizedReadsAfterRevoke: 0 },
+  { id: "O3-03", orderId: "ORD-EXP-702", batchNo: "Batch 1 / 3", orderQty: 1500, batchQty: 500, remainingQty: 1000, purpose: "貨代與銀行比對裝船數量", disclosedFields: ["貨號", "本批數量 500", "櫃號"], maskedFields: ["採購成本", "付款條件細節"], status: "SHARED", unauthorizedReadsAfterRevoke: 0 },
+  { id: "O3-04", orderId: "ORD-EXP-702", batchNo: "Batch 2 / 3 (已撤回修正)", orderQty: 1500, batchQty: 500, remainingQty: 500, purpose: "舊版誤植裝箱單撤回重發", disclosedFields: ["原合法留存檔頭(不可新讀)"], maskedFields: ["全部新讀取已撤回封鎖"], status: "REVOKED", unauthorizedReadsAfterRevoke: 0 },
+  { id: "O3-05", orderId: "ORD-EXP-703", batchNo: "Batch 1 / 2", orderQty: 800, batchQty: 300, remainingQty: 500, purpose: "銀行外匯審單前置檢查", disclosedFields: ["發票批號", "數量 300", "幣別 USD"], maskedFields: ["商業機密配方", "單價"], status: "SHARED", unauthorizedReadsAfterRevoke: 0 },
+  { id: "O3-06", orderId: "ORD-EXP-703", batchNo: "Batch 2 / 2", orderQty: 800, batchQty: 500, remainingQty: 0, purpose: "尾批清關佐證", disclosedFields: ["提單批號", "數量 500"], maskedFields: ["合約罰則"], status: "SHARED", unauthorizedReadsAfterRevoke: 0 },
+  { id: "O3-07", orderId: "ORD-EXP-704", batchNo: "Batch 1 / 1 (單批)", orderQty: 200, batchQty: 200, remainingQty: 0, purpose: "標準單批融資核驗", disclosedFields: ["全批數量 200", "發票日期"], maskedFields: ["成本毛利"], status: "SHARED", unauthorizedReadsAfterRevoke: 0 },
+  { id: "O3-08", orderId: "ORD-EXP-705", batchNo: "Batch 1 / 2 (欠授權)", orderQty: 600, batchQty: 250, remainingQty: 350, purpose: "尚未取得企業控制人授權", disclosedFields: ["無（未授權不揭露）"], maskedFields: ["全部欄位鎖定"], status: "NO_CONSENT", unauthorizedReadsAfterRevoke: 0 }
+];

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-T2 臨櫃關懷與正常客戶復原｜Fincode_43 備選原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice">
+      <strong>第二梯隊備選（報告 p.16 · 69.0分）：</strong>10 組皆有明確責任人且未覆核不能結案；AI 只做對話摘要與待核欄位整理，不自動處置高影響事件（無銀行真實工單較難展示成效）。
+    </section>
+    <section class="grid-4" id="kpiStrip"></section>
+    <section class="split-main">
+      <aside class="card stack">
+        <h3>分行關懷交接清單 (10 筆)</h3>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+      <section class="stack" id="detailPane"></section>
+    </section>
+  </main>
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar("d-t2", "D-T2 臨櫃關懷與正常客戶復原 (備選)", "AI for Trust & Safety · 69.0分");
+  </script>
+</body>
+</html>

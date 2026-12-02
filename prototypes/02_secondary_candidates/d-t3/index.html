@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-T3 Agent 委任撤回回執｜Fincode_43 備選原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice">
+      <strong>第二梯隊備選／較不建議（報告 p.17 · 68.0分）：</strong>8 組到期、撤回與亂序案例皆正確，模擬雙下游接收方回執。因屬底層跨組織 IAM／SDK 治理，多數銀行業務評審較難共鳴。
+    </section>
+    <section class="grid-4" id="kpiStrip"></section>
+    <section class="split-main">
+      <aside class="card stack">
+        <h3>委任撤回案例 (8 筆)</h3>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+      <section class="stack" id="detailPane"></section>
+    </section>
+  </main>
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar("d-t3", "D-T3 Agent 委任撤回回執 (較不建議)", "AI for Trust & Safety · 68.0分");
+  </script>
+</body>
+</html>

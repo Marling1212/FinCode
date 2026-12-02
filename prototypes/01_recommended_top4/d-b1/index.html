@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D-B1 月結交接驗收｜Fincode_43 原型</title>
+  <link rel="stylesheet" href="../../shared/styles.css" />
+</head>
+<body>
+  <div id="topbar"></div>
+  <main class="container stack">
+    <section class="banner-notice space-between">
+      <div>
+        <strong>核心驗證目標（報告 p.12）：</strong>兩個隔離合成帳套（共 12 例）達到<strong>「零串帳、零假關單」</strong>。AI 只提交易配對，金額、跨帳套隔離與關單以規則及主管確認把關。
+      </div>
+      <div class="row">
+        <label class="subtext">帳套：</label>
+        <select id="ledgerSelect" style="padding:5px 8px;border-radius:6px;border:1px solid var(--border);">
+          <option value="LEDGER-A">帳套 A｜晨曦設計顧問</option>
+          <option value="LEDGER-B">帳套 B｜永安冷鏈倉儲</option>
+        </select>
+        <label class="subtext">操作角色：</label>
+        <select id="roleSelect" style="padding:5px 8px;border-radius:6px;border:1px solid var(--border);">
+          <option value="preparer">02 接手會計 (Preparer)</option>
+          <option value="approver">03 企業／事務所主管 (Approver)</option>
+          <option value="arm">04 企金 ARM (僅看授權摘要)</option>
+        </select>
+        <button class="btn btn-sm" id="resolveAllBtn">模擬補齊本帳套全部例外</button>
+      </div>
+    </section>
+
+    <section class="grid-4" id="kpiStrip"></section>
+
+    <section class="split-main">
+      <aside class="card stack">
+        <h3>本帳套月結項目 (6 筆 / 共 12 筆)</h3>
+        <div class="case-list" id="caseList"></div>
+      </aside>
+      <section class="stack" id="detailPane"></section>
+    </section>
+  </main>
+
+  <script src="../../shared/ui.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    document.getElementById("topbar").innerHTML = window.HNUI.renderTopbar(
+      "d-b1",
+      "D-B1 月結交接驗收 (Close Handoff Check)",
+      "AI Banking Agents · 80.0分"
+    );
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Environment & credentials (never commit AWS keys!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+aws_credentials.txt
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+node_modules/
+__pycache__/
+
+# Local archives & planning documents
+Fincode43_Prototypes.zip
+未命名文件.docx
+臺大華南黑客松備賽規劃.docx
+華南金融科技市場研究與九案產品報告.pdf
