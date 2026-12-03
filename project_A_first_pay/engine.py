@@ -8,7 +8,14 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
-from mock_data import LIFE_MACRO_SCENARIOS, PERSONAS
+from mock_data import (
+    AUTHORIZATION_FIELDS,
+    DCA_RISK_EXPLANATION,
+    FIRST_PAY_STAGES,
+    LIFE_MACRO_SCENARIOS,
+    PERSONAL_MEMORIES,
+    PERSONAS,
+)
 
 FORBIDDEN_COMPLIANCE_PATTERNS = [
     re.compile(r"\b\d{4}\.TW\b", re.IGNORECASE),
@@ -739,4 +746,198 @@ def process_onboarding_answers(
         "memories": memories,
         "recommended_interest": interest_choice,
         "risk_separation_notice": "合規與安全隔離原則：日常「消費習慣」≠「投資風險屬性」，我們永遠先鎖定保命錢再談配置。",
+    }
+
+
+# ============================================================================
+# Streamlined First Pay Main Line Engine
+# ============================================================================
+
+def build_student_budget_view(
+    monthly_allowance: int = 12000,
+    spent_so_far: int = 5600,
+    days_until_next_income: int = 16,
+    categories: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Deterministically compute student living allowance & end-of-month warning state."""
+    allowance = max(1, int(monthly_allowance))
+    spent = max(0, int(spent_so_far))
+    days = max(1, int(days_until_next_income))
+
+    remaining = max(0, allowance - spent)
+    daily_safe_spend = round(remaining / days)
+    spent_ratio = round((spent / allowance) * 100, 1)
+
+    if remaining <= 0 or daily_safe_spend < 150:
+        alert_level = "DANGER"
+        alert_label = "月底破產警戒（建議啟動每日限額）"
+    elif daily_safe_spend < 300 or spent_ratio >= 75:
+        alert_level = "CAUTION"
+        alert_label = "接近警戒（放慢非必要支出）"
+    else:
+        alert_level = "SAFE"
+        alert_label = "節奏穩健（可安心花用與儲蓄）"
+
+    cats = categories if categories is not None else FIRST_PAY_STAGES["student"]["categories"]
+    processed_cats = []
+    for cat in cats:
+        budget = max(1, int(cat.get("budget", 1)))
+        cat_spent = max(0, int(cat.get("spent", 0)))
+        cat_remaining = max(0, budget - cat_spent)
+        cat_pct = round(min(100.0, (cat_spent / budget) * 100), 1)
+        processed_cats.append({
+            "id": cat.get("id", ""),
+            "name": cat.get("name", ""),
+            "budget": budget,
+            "spent": cat_spent,
+            "remaining": cat_remaining,
+            "used_pct": cat_pct,
+        })
+
+    audit_steps = [
+        f"1. 剩餘可用預算 = 本月生活費 {_fmt_ntd(allowance)} − 已花 {_fmt_ntd(spent)} = {_fmt_ntd(remaining)}",
+        f"2. 每日安心可花 = 剩餘預算 {_fmt_ntd(remaining)} ÷ 距離下次入帳 {days} 天 = {_fmt_ntd(daily_safe_spend)} / 天",
+        f"3. 生活費消耗進度 = {_fmt_ntd(spent)} ÷ {_fmt_ntd(allowance)} = {spent_ratio}%（狀態：{alert_label}）",
+    ]
+
+    return {
+        "monthly_allowance": allowance,
+        "spent_so_far": spent,
+        "remaining_budget": remaining,
+        "days_until_next_income": days,
+        "daily_safe_spend": daily_safe_spend,
+        "spent_ratio_pct": spent_ratio,
+        "alert_level": alert_level,
+        "alert_label": alert_label,
+        "categories": processed_cats,
+        "audit_steps": audit_steps,
+    }
+
+
+def build_stage_snapshot(
+    stage_id: str = "student",
+    overrides: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Return deterministic snapshot for either 'student' or 'first_pay' stage."""
+    ovr = overrides or {}
+    st_cfg = FIRST_PAY_STAGES["student"]
+    fp_cfg = FIRST_PAY_STAGES["first_pay"]
+
+    # Baseline student buckets for two-period comparison
+    student_allowance = int(ovr.get("monthly_allowance", st_cfg["monthly_allowance"]))
+    student_spent = int(ovr.get("spent_so_far", st_cfg["spent_so_far"]))
+    student_days = int(ovr.get("days_until_next_income", st_cfg["days_until_next_income"]))
+
+    student_buckets = calculate_buckets(
+        monthly_income=student_allowance,
+        monthly_fixed_expense=st_cfg["monthly_fixed_expense"],
+        current_savings=st_cfg["current_savings"],
+        safety_months_target=st_cfg["safety_months_target"],
+        near_term_items=[],
+        monthly_flex_living=st_cfg["monthly_flex_living"],
+        fraud_shield_enabled=True,
+    )
+
+    if stage_id == "student":
+        student_view = build_student_budget_view(
+            monthly_allowance=student_allowance,
+            spent_so_far=student_spent,
+            days_until_next_income=student_days,
+        )
+        return {
+            "stage_id": "student",
+            "profile": st_cfg,
+            "student_view": student_view,
+            "buckets": student_buckets,
+            "comparison": [],
+            "dca_risk_explanation": DCA_RISK_EXPLANATION,
+        }
+
+    # First Pay stage (after graduation & first salary deposit)
+    income = int(ovr.get("monthly_income", fp_cfg["monthly_income"]))
+    fixed = int(ovr.get("monthly_fixed_expense", fp_cfg["monthly_fixed_expense"]))
+    flex = int(ovr.get("monthly_flex_living", fp_cfg["monthly_flex_living"]))
+    savings = int(ovr.get("current_savings", fp_cfg["current_savings"]))
+    near_items = ovr.get("near_term_items", fp_cfg["near_term_items"])
+
+    fp_buckets = calculate_buckets(
+        monthly_income=income,
+        monthly_fixed_expense=fixed,
+        current_savings=savings,
+        safety_months_target=fp_cfg["safety_months_target"],
+        near_term_items=near_items,
+        monthly_flex_living=flex,
+        fraud_shield_enabled=True,
+    )
+    monthly_saved = fp_buckets["cashflow"]["monthly_saved"]
+    recommended_dca = min(monthly_saved, max(3000, round(monthly_saved * 0.42 / 1000) * 1000))
+
+    comparison = compare_two_periods(student_buckets, fp_buckets)
+    return {
+        "stage_id": "first_pay",
+        "profile": {**fp_cfg, "monthly_income": income, "recommended_dca_monthly": recommended_dca},
+        "student_view": None,
+        "buckets": fp_buckets,
+        "comparison": comparison,
+        "dca_risk_explanation": DCA_RISK_EXPLANATION,
+    }
+
+
+def build_authorization_handoff(
+    selected_field_ids: Optional[List[str]] = None,
+    custom_values: Optional[Dict[str, str]] = None,
+    memories: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Filter personal context strictly by user-selected fields for Bank RM handoff."""
+    selected_set = set(
+        selected_field_ids
+        if selected_field_ids is not None
+        else [f["id"] for f in AUTHORIZATION_FIELDS if f.get("default_checked")]
+    )
+    overrides = custom_values or {}
+    mem_list = memories if memories is not None else PERSONAL_MEMORIES
+
+    authorized_items: List[Dict[str, Any]] = []
+    withheld_labels: List[str] = []
+
+    for field in AUTHORIZATION_FIELDS:
+        fid = field["id"]
+        if fid in selected_set:
+            val = validate_compliance_text(str(overrides.get(fid, field["value"])))
+            authorized_items.append({
+                "id": fid,
+                "label": field["label"],
+                "value": val,
+                "purpose": field["purpose"],
+            })
+        else:
+            withheld_labels.append(field["label"])
+
+    private_memories_hidden_count = sum(1 for m in mem_list if m.get("is_private_only"))
+
+    rm_opening_questions = [
+        "確認客戶預計保留 3 個月緊急預備金後，每月可定期定額扣款日（建議發薪後 1–3 日）。",
+        "依華南正式 KYC 與商品適合度流程，說明申購手續費與內扣費用結構。",
+    ]
+    if "life_context_note" in selected_set:
+        rm_opening_questions.append("客戶註記兩年後可能有出國進修資金需求，避免配置長閉鎖期商品。")
+
+    summary_line = (
+        f"客戶已授權 {len(authorized_items)} 項需求欄位（未授權 {len(withheld_labels)} 項，"
+        f"另有 {private_memories_hidden_count} 項個人端私人記憶已隔離未傳送）。"
+    )
+
+    return {
+        "authorized_count": len(authorized_items),
+        "withheld_count": len(withheld_labels),
+        "private_memories_hidden_count": private_memories_hidden_count,
+        "authorized_items": authorized_items,
+        "withheld_labels": withheld_labels,
+        "rm_brief": {
+            "customer_alias": "林宇翔（首次薪轉潛力戶・合成模擬）",
+            "north_star_tag": "首次薪轉轉換漏斗（First Pay）",
+            "summary_line": validate_compliance_text(summary_line),
+            "suggested_questions": [validate_compliance_text(q) for q in rm_opening_questions],
+            "compliance_boundary": "Agent 僅轉交客戶勾選之授權摘要；正式 KYC、風險適合度與商品建議由華南理專依法執行。",
+        },
     }

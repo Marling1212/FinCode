@@ -17,7 +17,9 @@ from urllib.parse import urlparse
 from bedrock_client import bedrock_client
 from engine import (
     analyze_scam_pitch,
+    build_authorization_handoff,
     build_deterministic_plans,
+    build_stage_snapshot,
     calculate_buckets,
     classify_transactions,
     compare_two_periods,
@@ -25,7 +27,15 @@ from engine import (
     process_onboarding_answers,
     simulate_next_month,
 )
-from mock_data import FRAUD_PRESETS, LIFE_MACRO_SCENARIOS, PERSONAS, SCAM_PITCH_EXAMPLES
+from mock_data import (
+    AUTHORIZATION_FIELDS,
+    DCA_RISK_EXPLANATION,
+    FRAUD_PRESETS,
+    LIFE_MACRO_SCENARIOS,
+    PERSONAL_MEMORIES,
+    PERSONAS,
+    SCAM_PITCH_EXAMPLES,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -103,6 +113,27 @@ class FirstPayHandler(BaseHTTPRequestHandler):
                     "scenarios": LIFE_MACRO_SCENARIOS,
                     "fraud_presets": FRAUD_PRESETS,
                     "scam_examples": SCAM_PITCH_EXAMPLES,
+                },
+            )
+            return
+
+        if path == "/api/firstpay/bootstrap":
+            student_snap = build_stage_snapshot("student")
+            first_pay_snap = build_stage_snapshot("first_pay")
+            default_handoff = build_authorization_handoff()
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "bedrock": bedrock_client.status(),
+                    "stages": {
+                        "student": student_snap,
+                        "first_pay": first_pay_snap,
+                    },
+                    "memories": PERSONAL_MEMORIES,
+                    "authorization_fields": AUTHORIZATION_FIELDS,
+                    "dca_risk_explanation": DCA_RISK_EXPLANATION,
+                    "default_handoff": default_handoff,
                 },
             )
             return
@@ -264,6 +295,25 @@ class FirstPayHandler(BaseHTTPRequestHandler):
                 free_text=body.get("free_text", ""),
             )
             self._send_json(200, {"ok": True, **res})
+            return
+
+        if path == "/api/firstpay/stage":
+            stage_id = body.get("stage_id", "student")
+            overrides = body.get("overrides", {})
+            snap = build_stage_snapshot(stage_id, overrides)
+            self._send_json(200, {"ok": True, **snap})
+            return
+
+        if path == "/api/firstpay/authorize":
+            selected_fields = body.get("selected_fields")
+            custom_values = body.get("custom_values", {})
+            memories = body.get("memories")
+            handoff = build_authorization_handoff(
+                selected_field_ids=selected_fields,
+                custom_values=custom_values,
+                memories=memories,
+            )
+            self._send_json(200, {"ok": True, **handoff})
             return
 
         self._send_json(404, {"ok": False, "error": f"Unknown API endpoint: {path}"})

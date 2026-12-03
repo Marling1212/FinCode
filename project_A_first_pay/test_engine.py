@@ -16,7 +16,10 @@ from http.server import ThreadingHTTPServer
 from bedrock_client import bedrock_client
 from engine import (
     analyze_scam_pitch,
+    build_authorization_handoff,
     build_deterministic_plans,
+    build_stage_snapshot,
+    build_student_budget_view,
     calculate_buckets,
     classify_transactions,
     evaluate_fraud_gate,
@@ -204,6 +207,47 @@ class TestServerAPI(unittest.TestCase):
             with opener.open(req) as r:
                 res = json.loads(r.read().decode("utf-8"))
             self.assertTrue(res["ok"], f"Failed on {path}")
+
+    def test_firstpay_mainline_stages_and_authorization_privacy(self) -> None:
+        student = build_student_budget_view(12000, 5600, 16)
+        self.assertEqual(student["remaining_budget"], 6400)
+        self.assertEqual(student["daily_safe_spend"], 400)
+        self.assertEqual(student["alert_level"], "SAFE")
+
+        caution = build_student_budget_view(12000, 9600, 16)
+        self.assertEqual(caution["alert_level"], "CAUTION")
+
+        fp_snap = build_stage_snapshot("first_pay")
+        self.assertEqual(fp_snap["stage_id"], "first_pay")
+        self.assertEqual(fp_snap["buckets"]["cashflow"]["monthly_saved"], 12000)
+        self.assertGreater(len(fp_snap["comparison"]), 0)
+
+        handoff = build_authorization_handoff(
+            selected_field_ids=["salary_band", "monthly_investable"]
+        )
+        self.assertEqual(handoff["authorized_count"], 2)
+        self.assertEqual(handoff["withheld_count"], 4)
+        self.assertGreaterEqual(handoff["private_memories_hidden_count"], 1)
+        authorized_ids = {item["id"] for item in handoff["authorized_items"]}
+        self.assertEqual(authorized_ids, {"salary_band", "monthly_investable"})
+
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"http://127.0.0.1:{self.port}/api/firstpay/bootstrap") as r:
+            boot = json.loads(r.read().decode("utf-8"))
+        self.assertTrue(boot["ok"])
+        self.assertIn("student", boot["stages"])
+        self.assertIn("first_pay", boot["stages"])
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/firstpay/authorize",
+            data=json.dumps({"selected_fields": ["salary_band"]}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(req) as r:
+            auth_res = json.loads(r.read().decode("utf-8"))
+        self.assertTrue(auth_res["ok"])
+        self.assertEqual(auth_res["authorized_count"], 1)
 
 
 if __name__ == "__main__":

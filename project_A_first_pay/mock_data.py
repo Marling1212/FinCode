@@ -266,3 +266,144 @@ SCAM_PITCH_EXAMPLES = [
         "text": "建議先確認自己有 3 到 6 個月緊急預備金後，再拿閒錢透過銀行合法管道做全球分散或高股息長期配置，過去年化報酬約 4%~6% 不保證獲利，遇到市場下跌時帳面會有波動，建議用 3 年以上資金慢慢放。",
     },
 ]
+
+# ============================================================================
+# Streamlined First Pay Main Line: 學生首頁 -> 領第一份薪水 -> 授權摘要 -> 理專接續
+# ============================================================================
+
+FIRST_PAY_STAGES = {
+    "student": {
+        "stage_id": "student",
+        "badge": "大學生｜生活費",
+        "title": "這個月的生活費還夠嗎？",
+        "subtitle": "不用長問卷、不必先連銀行帳戶，先顧好距離下次入帳的每一天。",
+        "user_name": "林宇翔（大四學生・合成模擬）",
+        "monthly_allowance": 12000,
+        "spent_so_far": 5600,
+        "days_until_next_income": 16,
+        "monthly_fixed_expense": 7500,
+        "monthly_flex_living": 3000,
+        "current_savings": 28000,
+        "safety_months_target": 3,
+        "goal_title": "畢業搬家與交換預備金",
+        "goal_progress_pct": 35,
+        "categories": [
+            {"id": "eat", "name": "吃（飲食日常）", "budget": 6000, "spent": 3100},
+            {"id": "wear", "name": "穿（生活採買）", "budget": 3000, "spent": 1500},
+            {"id": "future", "name": "未來（儲蓄目標）", "budget": 3000, "spent": 1000},
+        ],
+        "today_tip": "今天學：信用卡與金融卡怎麼分，才不會月底破產",
+    },
+    "first_pay": {
+        "stage_id": "first_pay",
+        "badge": "新鮮人｜第一份薪水",
+        "title": "第一份薪水入帳了，怎麼分配？",
+        "subtitle": "人生變了，App 跟著重組銀行已核准的收支與備用金元件。",
+        "user_name": "林宇翔（初入職場・合成模擬）",
+        "monthly_income": 42000,
+        "monthly_fixed_expense": 16000,
+        "monthly_flex_living": 14000,
+        "current_savings": 88000,
+        "safety_months_target": 3,
+        "near_term_items": [
+            {"id": "nt-fp-1", "label": "外地租屋押金與搬家預備", "amount": 24000, "due": "2 個月內"},
+        ],
+        "goal_title": "本月任務：3 個月緊急預備金",
+        "recommended_dca_monthly": 5000,
+    },
+}
+
+PERSONAL_MEMORIES = [
+    {
+        "id": "pm-1",
+        "label": "兩年後想出國或進修",
+        "tag": "本人確認・對話",
+        "status": "confirmed",
+        "is_private_only": False,
+    },
+    {
+        "id": "pm-2",
+        "label": "每月租金與固定開銷約 NT$16,000",
+        "tag": "授權資料",
+        "status": "authorized",
+        "is_private_only": False,
+    },
+    {
+        "id": "pm-3",
+        "label": "可能重視資金流動性（不想被綁死）",
+        "tag": "待確認推論",
+        "status": "inferred",
+        "is_private_only": False,
+    },
+    {
+        "id": "pm-4",
+        "label": "常在月底前買手搖飲與 3C 小配件（僅個人提醒，不傳給銀行）",
+        "tag": "個人端私人記憶",
+        "status": "confirmed",
+        "is_private_only": True,
+    },
+]
+
+AUTHORIZATION_FIELDS = [
+    {
+        "id": "salary_band",
+        "label": "月薪級距與發薪日",
+        "value": "實領 NT$42,000／月（每月 5 日入帳，合成資料）",
+        "purpose": "確認是否符合華南首次薪轉與小額定期定額資格",
+        "default_checked": True,
+    },
+    {
+        "id": "monthly_investable",
+        "label": "每月可定期定額空間",
+        "value": "建議 NT$5,000／月（已扣除固定支出 NT$16,000 與生活費 NT$14,000）",
+        "purpose": "讓理專直接了解可負擔額度，免重複填表",
+        "default_checked": True,
+    },
+    {
+        "id": "investment_goal",
+        "label": "投資目標與用錢期限",
+        "value": "3 年以上累積第一桶備用外資金（不影響 3 個月保命金）",
+        "purpose": "確保理專建議符合中長期資金期限",
+        "default_checked": True,
+    },
+    {
+        "id": "risk_self_check",
+        "label": "風險承受與波動認知",
+        "value": "已閱讀定期定額波動與費用說明；可接受單年回撤不超過 15%",
+        "purpose": "縮短正式 KYC 與適合度說明的重複溝通時間",
+        "default_checked": True,
+    },
+    {
+        "id": "contact_preference",
+        "label": "希望理專聯絡方式與時段",
+        "value": "App 線上文字／數位理專優先，平日 12:30–13:30",
+        "purpose": "降低年輕客戶接電話的心理門檻",
+        "default_checked": True,
+    },
+    {
+        "id": "life_context_note",
+        "label": "個人生活計畫摘要（選填）",
+        "value": "兩年後可能出國進修，重視資金彈性",
+        "purpose": "協助理專避開閉鎖期過長的商品",
+        "default_checked": False,
+    },
+]
+
+DCA_RISK_EXPLANATION = {
+    "title": "開始定期定額前，先聽懂這 3 件事（不推薦特定標的）",
+    "items": [
+        {
+            "heading": "1. 這是在做什麼？",
+            "body": "每月固定扣款 NT$5,000 參與全球分散型市場，用時間分散買在高點的風險；實際標的仍須由華南合格理專或正式適合度流程確認。",
+        },
+        {
+            "heading": "2. 費用與條款有哪些？",
+            "body": "常見包含申購手續費、經理費／保管費（內扣於淨值）與部分商品的信託管理費；正式下單前銀行端會依法揭露完整費率表。",
+        },
+        {
+            "heading": "3. 最壞情況會怎樣？",
+            "body": "短期遇到市場回檔時帳面可能虧損 10%～20% 以上，不保證獲利；因此 First Pay 先幫你鎖好備用金與生活費，才動用每月可存餘額。",
+        },
+    ],
+    "compliance_note": "合規提醒：個人端 Agent 僅整理需求與解釋風險，不推薦個股或特定基金、不代客下單；正式建議與交易須經華南銀行 KYC 與核准流程。",
+}
