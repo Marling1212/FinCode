@@ -3,169 +3,315 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>First Pay｜白話理財與事前護錢小幫手</title>
+  <title>First Pay｜白話理財與護錢帳戶</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="theme-fresh">
-  <!-- Sticky Top Command Bar -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-group">
-        <div class="brand-logo">FP</div>
+  <!-- Clean App Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-row">
+        <div class="brand-mark">FP</div>
         <div>
-          <div class="brand-title">First Pay｜白話理財與事前護錢小幫手</div>
-          <div class="brand-sub">Fincode_43 · 銀行動態 AI 前端入口（100% 合成假資料沙盒）</div>
+          <div class="brand-name">First Pay</div>
+          <div class="brand-tag" id="header-user-tag">林宇翔 · 個人理財與護錢帳戶</div>
         </div>
       </div>
 
-      <div class="control-strip">
-        <div class="mode-switch" role="group" aria-label="對象介面切換">
-          <button id="btn-mode-fresh" class="mode-btn active" onclick="switchPersona('fresh_grad')">🎓 新鮮人模式</button>
-          <button id="btn-mode-senior" class="mode-btn" onclick="switchPersona('senior')">🌿 長輩／熟齡模式</button>
-        </div>
-
-        <button id="pill-period" class="pill pill-period" onclick="switchTab('tab-month')" title="前往生活變動與時間推進面板">
-          ⏱️ <span id="period-label">第 1 期：本月基準</span>
-        </button>
-
-        <span id="pill-ai-status" class="pill pill-ai-mock">⚙️ 本機確定性＋Mock 備援</span>
+      <div class="mode-toggle" role="group" aria-label="介面模式">
+        <button id="btn-mode-fresh" class="mode-btn active" onclick="switchPersona('fresh_grad')">年輕版</button>
+        <button id="btn-mode-senior" class="mode-btn" onclick="switchPersona('senior')">樂齡大字版</button>
       </div>
     </div>
   </header>
 
+  <!-- Clear 4-Tab App Navigation -->
+  <nav class="nav-wrap" aria-label="主要功能">
+    <div class="nav-tabs">
+      <button class="nav-tab active" data-tab="tab-home" onclick="switchTab('tab-home')">💰 我的錢</button>
+      <button class="nav-tab" data-tab="tab-plans" onclick="switchTab('tab-plans')">💡 錢可以幹嘛</button>
+      <button class="nav-tab" data-tab="tab-guard" onclick="switchTab('tab-guard')">🛡️ 轉帳護錢</button>
+      <button class="nav-tab" data-tab="tab-setup" onclick="switchTab('tab-setup')">⚙️ 收支與設定</button>
+    </div>
+  </nav>
+
   <main class="container">
-    <!-- Dynamic Dual-Mode Hero Spotlight -->
-    <section id="hero-panel" class="hero-panel">
-      <div class="hero-header">
-        <div>
-          <span id="hero-badge" class="badge badge-brand">新鮮人動態首頁</span>
-          <h1 id="hero-title">載入中...</h1>
-          <p id="hero-subtitle" class="muted"></p>
-        </div>
-        <div id="hero-actions" class="hero-actions"></div>
+    <!-- ==================== TAB 1: 我的錢（首頁一眼看懂重點） ==================== -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="card hero-card">
+        <div class="hero-kicker" id="hero-kicker">載入中...</div>
+        <div class="hero-big-number" id="hero-big-number">--</div>
+        <p class="hero-desc" id="hero-desc"></p>
+        <div class="hero-actions" id="hero-actions"></div>
       </div>
 
-      <div id="spotlight-grid" class="spotlight-grid"></div>
-
-      <!-- Senior Voice Readout Bar (visible in Senior mode or when triggered) -->
-      <div id="voice-banner" class="voice-banner" style="display: none;">
-        <div>
-          <strong>🔊 白話語音播報／字幕輔助：</strong>
-          <span id="voice-subtitle">點擊右側按鈕，系統會用放慢的台語系國語白話念給您聽。</span>
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-primary" onclick="speakSeniorSummary()">▶ 語音朗讀現在的錢</button>
-          <button class="btn" onclick="stopSpeech()">⏹ 停止</button>
+      <!-- Senior Voice Readout Subtitle (only shown in Senior mode) -->
+      <div id="voice-banner" class="callout" style="display: none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div>
+            <strong>🔊 語音朗讀</strong>
+            <div id="voice-subtitle" class="muted" style="margin-top:4px;">點上方「語音念給你聽」，系統會用白話慢速念出您目前的存款與生活費。</div>
+          </div>
+          <button class="btn btn-sm" onclick="stopSpeech()">停止播報</button>
         </div>
       </div>
-    </section>
 
-    <!-- 5 Core Module Tabs -->
-    <nav class="tabs-nav" aria-label="五大核心功能模組">
-      <button class="tab-btn active" data-tab="tab-onboard" onclick="switchTab('tab-onboard')">① 零記帳啟動與 AI 記憶</button>
-      <button class="tab-btn" data-tab="tab-buckets" onclick="switchTab('tab-buckets')">② 我的錢分三鍋</button>
-      <button class="tab-btn" data-tab="tab-plans" onclick="switchTab('tab-plans')">③ 白話方案翻譯機</button>
-      <button class="tab-btn" data-tab="tab-month" onclick="switchTab('tab-month')">④ 生活變動與時事體檢</button>
-      <button class="tab-btn" data-tab="tab-fraud" onclick="switchTab('tab-fraud')">⑤ 事前防騙三道閘門</button>
-    </nav>
+      <!-- 2 Clean Key Metrics -->
+      <div class="metrics-2" id="home-metrics-grid"></div>
 
-    <!-- MODULE 1: Zero-Burden Onboarding + Controllable Memory -->
-    <section id="tab-onboard" class="tab-panel active">
-      <div class="grid-2">
-        <!-- Left: Zero-Burden Input (Path A & Path B) + Quick Conversational Onboarding -->
-        <div class="card">
-          <div class="card-header">
-            <h3>零負擔啟動：免天天手動記帳</h3>
-            <span class="badge badge-ok">60 秒看見首頁</span>
-          </div>
+      <!-- Three Buckets Summary Card -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h2>把你的錢分成這三鍋</h2>
+          <button class="btn btn-sm" onclick="switchTab('tab-setup')">修改金額</button>
+        </div>
+        <p class="muted" style="margin-bottom:4px;">先留好保命錢與近期開銷，剩下才是能安心動用的閒錢。</p>
 
-          <div class="sub-switch">
-            <button id="btn-path-a" class="active" onclick="switchInputPath('pathA')">路徑 A：只填 3 個大數字</button>
-            <button id="btn-path-b" onclick="switchInputPath('pathB')">路徑 B：模擬銀行流水匯入</button>
-          </div>
+        <div id="bucket-bar" class="bucket-bar"></div>
+        <div id="bucket-rows"></div>
 
-          <!-- Path A -->
-          <div id="panel-path-a">
-            <p class="muted">不用記每一杯飲料多少錢，只要填三個大數字，確定性引擎立刻幫你分好三鍋。</p>
-            <div class="form-row">
-              <label for="inp-income">1. 每月固定進帳（元）</label>
-              <input id="inp-income" type="number" min="0" step="1000" />
-            </div>
-            <div class="form-row">
-              <label for="inp-fixed">2. 每月固定必要開銷（房租／水電／基本伙食與常備醫療，元）</label>
-              <input id="inp-fixed" type="number" min="1000" step="1000" />
-            </div>
-            <div class="form-row">
-              <label for="inp-savings">3. 目前總存款（含活存＋定存，元）</label>
-              <input id="inp-savings" type="number" min="0" step="5000" />
-            </div>
-            <div class="grid-2">
-              <div class="form-row">
-                <label for="inp-flex">每月彈性生活零用預留（元）</label>
-                <input id="inp-flex" type="number" min="0" step="500" />
-              </div>
-              <div class="form-row">
-                <label for="inp-safety-months">保命錢安全鎖定月數（3–6 個月）</label>
-                <select id="inp-safety-months">
-                  <option value="3">3 個月（新鮮人標準）</option>
-                  <option value="4">4 個月</option>
-                  <option value="5">5 個月</option>
-                  <option value="6">6 個月（長輩／高安全）</option>
-                </select>
-              </div>
-            </div>
-            <button class="btn btn-primary" onclick="applyThreeNumbers()">⚡ 立即精算三鍋與更新首頁</button>
-          </div>
+        <!-- Progressive Disclosure: Hand-check Math & Month Comparison -->
+        <details>
+          <summary>📐 點這裡看「怎麼算出來的」與上個月比較 ▾</summary>
+          <div style="margin-top: 14px;">
+            <strong style="display:block; margin-bottom:6px;">手算核對步驟：</strong>
+            <ul id="audit-steps-list" style="margin:0 0 16px; padding-left:20px;"></ul>
 
-          <!-- Path B -->
-          <div id="panel-path-b" style="display: none;">
-            <p class="muted">模擬匯入銀行交易明細：自動分類固定支出、<strong>ATM 現金採整包估算（不逼人對發票）</strong>，僅針對大筆異常問一次「這是一次性的嗎？」。</p>
-            <div style="margin-bottom: 12px;">
-              <button class="btn btn-accent" onclick="importMockTransactions()">📥 一鍵匯入模擬銀行流水</button>
-            </div>
-            <div id="anomaly-questions-box"></div>
-            <div style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px;">
+            <strong style="display:block; margin-bottom:8px;">和上個月比一比：</strong>
+            <div class="table-scroll">
               <table>
                 <thead>
-                  <tr><th>日期</th><th>交易摘要（合成）</th><th>分類方式</th><th>金額</th></tr>
+                  <tr><th>項目</th><th>上個月</th><th>現在</th><th>變化</th></tr>
                 </thead>
-                <tbody id="tx-table-body"></tbody>
+                <tbody id="comparison-table-body"></tbody>
               </table>
             </div>
           </div>
+        </details>
+      </div>
+    </section>
 
-          <hr style="border: 0; border-top: 1px solid var(--border); margin: 18px 0;" />
+    <!-- ==================== TAB 2: 錢可以幹嘛（白話翻譯＋下月變動） ==================== -->
+    <section id="tab-plans" class="tab-panel">
+      <div class="card">
+        <h2>這筆閒錢可以怎麼安排？</h2>
+        <p class="muted">選一個你看得懂、感興趣的方向，我們用白話告訴你放在那裡會發生什麼事。</p>
 
-          <!-- 30-60s Quick Onboarding Q&A -->
-          <h3>💬 30–60 秒開場快問（Personal Agent）</h3>
-          <div class="grid-2">
-            <div class="form-row">
-              <label for="ob-stage">目前階段</label>
+        <div id="interest-chips" class="chip-row"></div>
+        <div id="plan-ai-summary" class="callout"></div>
+        <div id="plan-cards-list"></div>
+
+        <p class="muted" id="compliance-notice" style="margin-top: 14px; margin-bottom: 0;"></p>
+      </div>
+
+      <!-- Life Event + Macro Checkup -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+          <h2>如果下個月有大事發生？</h2>
+          <button class="btn btn-sm" onclick="resetMonthSimulation()">恢復本月</button>
+        </div>
+        <p class="muted">不用天天盯盤，遇到生活大事或市場波動時先按這裡試算一下，看看該照舊還是先留現金。</p>
+
+        <div class="form-group">
+          <label for="scenario-select">選擇可能發生的情境</label>
+          <select id="scenario-select"></select>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="runMonthSimulation()">算算看對三鍋的影響</button>
+
+        <div id="month-sim-result" style="margin-top: 16px;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 轉帳護錢（事前把關＋話術照妖鏡） ==================== -->
+    <section id="tab-guard" class="tab-panel">
+      <div class="card">
+        <h2>準備轉帳或付款？先幫你看一眼</h2>
+        <p class="muted">在錢真正匯出去前檢查：買東西、付房租直接秒過；遇到可疑高風險轉帳才擋下來提醒你。</p>
+
+        <div style="margin-bottom: 14px;">
+          <div class="muted" style="font-weight:700; margin-bottom:8px;">快速帶入常見狀況：</div>
+          <div class="chip-row">
+            <button class="chip" onclick="loadFraudPreset('green_laptop')">買筆電 $45,000</button>
+            <button class="chip" onclick="loadFraudPreset('green_rent')">付房租 $13,500</button>
+            <button class="chip" onclick="loadFraudPreset('yellow_scooter')">首次轉個人買機車 $38,000</button>
+            <button class="chip" onclick="loadFraudPreset('red_scam')">被催促解定存匯 $180,000</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fg-amount">這筆要轉出／刷卡多少錢（元）</label>
+          <input id="fg-amount" type="number" min="100" step="1000" value="45000" />
+        </div>
+
+        <div class="form-group">
+          <label for="fg-recipient-name">收款對象</label>
+          <input id="fg-recipient-name" type="text" value="良興電子／華碩直營門市" />
+        </div>
+
+        <div class="form-group">
+          <label for="fg-recipient-type">你跟對方的關係</label>
+          <select id="fg-recipient-type">
+            <option value="verified_merchant">合法店家／網購門市</option>
+            <option value="whitelist_contact">常用聯絡人（房東／家人）</option>
+            <option value="new_personal">第一次轉帳的陌生個人帳戶</option>
+            <option value="high_risk_stranger">群組老師／客服／檢警指定個人帳戶</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="fg-source">從哪一鍋拿錢</label>
+          <select id="fg-source">
+            <option value="living">日常／生活零用錢</option>
+            <option value="near_term">近期預計要花的錢</option>
+            <option value="spare">多出來的閒錢</option>
+            <option value="safety">保命錢安全鎖定區</option>
+          </select>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+          <label style="display:flex; align-items:center; gap:10px; font-weight:700;">
+            <input id="fg-broke-fd" type="checkbox" style="width:20px; height:20px;" /> 剛剛才把定存提前解約
+          </label>
+          <label style="display:flex; align-items:center; gap:10px; font-weight:700;">
+            <input id="fg-rapid-split" type="checkbox" style="width:20px; height:20px;" /> 短時間內要分成好幾筆轉出去
+          </label>
+        </div>
+
+        <button class="btn btn-primary btn-block" onclick="evaluateFraudGate()">下一步：檢查這筆轉帳安不安全</button>
+
+        <div id="fraud-gate-output"></div>
+      </div>
+
+      <!-- Scam Pitch Mirror -->
+      <div class="card">
+        <h2>收到可疑訊息？貼上來幫你拆穿</h2>
+        <p class="muted">把對方在 LINE 或簡訊講的話貼進來，系統會對照金融常識和你的真實存款提醒你。</p>
+
+        <div id="scam-example-btns" class="chip-row"></div>
+
+        <div class="form-group">
+          <label for="scam-pitch-input">對方的說法內容</label>
+          <textarea id="scam-pitch-input" rows="4" placeholder="貼上可疑對話內容..."></textarea>
+        </div>
+
+        <button class="btn btn-danger btn-block" onclick="runScamMirror()">幫我檢查這段話合不合理</button>
+
+        <div id="scam-mirror-output" style="margin-top: 16px;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 收支與設定（免記帳更新＋透明記憶） ==================== -->
+    <section id="tab-setup" class="tab-panel">
+      <div class="card">
+        <h2>更新我的收支（不用天天記帳）</h2>
+        <p class="muted">選一種最省事的方式更新你的狀況，三鍋數字會立刻重新計算。</p>
+
+        <div class="seg-switch">
+          <button id="btn-path-a" class="active" onclick="switchInputPath('pathA')">只填 3 個大數字</button>
+          <button id="btn-path-b" onclick="switchInputPath('pathB')">匯入銀行帳單明細</button>
+        </div>
+
+        <!-- Path A -->
+        <div id="panel-path-a">
+          <div class="form-group">
+            <label for="inp-income">1. 每月固定進帳（薪水／退休金，元）</label>
+            <input id="inp-income" type="number" min="0" step="1000" />
+          </div>
+          <div class="form-group">
+            <label for="inp-fixed">2. 每月固定必要開銷（房租、水電、基本三餐與看病，元）</label>
+            <input id="inp-fixed" type="number" min="1000" step="1000" />
+          </div>
+          <div class="form-group">
+            <label for="inp-savings">3. 目前總存款（活存＋定存，元）</label>
+            <input id="inp-savings" type="number" min="0" step="5000" />
+          </div>
+          <div class="metrics-2" style="margin-bottom:0;">
+            <div class="form-group">
+              <label for="inp-flex">每月彈性零用預留（元）</label>
+              <input id="inp-flex" type="number" min="0" step="500" />
+            </div>
+            <div class="form-group">
+              <label for="inp-safety-months">保命錢要存幾個月</label>
+              <select id="inp-safety-months">
+                <option value="3">3 個月</option>
+                <option value="4">4 個月</option>
+                <option value="5">5 個月</option>
+                <option value="6">6 個月</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" onclick="applyThreeNumbers()">套用並更新我的三鍋</button>
+        </div>
+
+        <!-- Path B -->
+        <div id="panel-path-b" style="display: none;">
+          <p class="muted">ATM 提領現金會整包估算（不用對發票），只有大筆特別消費會問你一次「是不是一次性的？」。</p>
+          <button class="btn btn-primary" style="margin-bottom: 14px;" onclick="importMockTransactions()">📥 載入最近一個月帳單明細</button>
+          <div id="anomaly-questions-box"></div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>日期</th><th>項目</th><th>歸類</th><th>金額</th></tr></thead>
+              <tbody id="tx-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Near-term items -->
+      <div class="card">
+        <h2>近期確定要花的大筆支出</h2>
+        <p class="muted">先在這裡留好（例如繳稅、健康檢查、搬家），就不會誤把這些錢拿去冒險。</p>
+        <div id="near-term-list" style="margin-bottom: 14px;"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input id="new-nt-label" type="text" placeholder="項目名稱（例如：明年繳稅）" style="flex:2; min-width:160px;" />
+          <input id="new-nt-amount" type="number" placeholder="金額" min="0" step="1000" style="flex:1; min-width:110px;" />
+          <button class="btn btn-primary" onclick="addNearTermItem()">加入</button>
+        </div>
+      </div>
+
+      <!-- Transparent Editable AI Memory -->
+      <div class="card">
+        <h2>系統對我的了解（你可隨時修改或刪除）</h2>
+        <div class="callout warn">
+          <strong>⚠️ 平常愛買什麼 ≠ 敢承受虧損</strong><br />
+          <span id="risk-separation-text"></span>
+        </div>
+
+        <div id="memory-list"></div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+          <input id="new-memory-input" type="text" placeholder="補充一條備忘（例如：每月固定給家裡 5,000 元）" style="flex:1; min-width:200px;" />
+          <button class="btn" onclick="addManualMemory()">＋ 新增</button>
+        </div>
+
+        <details>
+          <summary>💬 重新回答 30 秒個人狀況問題 ▾</summary>
+          <div style="margin-top: 14px;">
+            <div class="form-group">
+              <label for="ob-stage">目前生活階段</label>
               <select id="ob-stage">
                 <option value="剛出社會 1–3 年新鮮人">剛出社會 1–3 年新鮮人</option>
                 <option value="成家／轉職預備期">成家／轉職預備期</option>
                 <option value="熟齡／退休穩健生活期">熟齡／退休穩健生活期</option>
               </select>
             </div>
-            <div class="form-row">
-              <label for="ob-goal">現在最想先解決</label>
+            <div class="form-group">
+              <label for="ob-goal">現在最想先解決的事</label>
               <select id="ob-goal">
                 <option value="先存滿保命錢，再找小額投資起點">先存滿保命錢，再找小額投資起點</option>
                 <option value="看懂目前資金安不安全、防範詐騙">看懂目前資金安不安全、防範詐騙</option>
                 <option value="替未來 1 年內大花費留好現金">替未來 1 年內大花費留好現金</option>
               </select>
             </div>
-          </div>
-          <div class="grid-2">
-            <div class="form-row">
-              <label for="ob-interest">感興趣的主題（只影響小額衛星舉例）</label>
+            <div class="form-group">
+              <label for="ob-interest">感興趣的主題</label>
               <select id="ob-interest">
                 <option value="科技趨勢">科技趨勢</option>
                 <option value="綠能永續">綠能永續</option>
                 <option value="高股息現金流">高股息現金流</option>
               </select>
             </div>
-            <div class="form-row">
+            <div class="form-group">
               <label for="ob-risk">真正的波動承受底線</label>
               <select id="ob-risk">
                 <option value="極保守：本金絕不能大幅縮水">極保守：本金絕不能大幅縮水</option>
@@ -173,259 +319,32 @@
                 <option value="中等成長：願用 3 年以上閒錢承受 20% 起伏">中等成長：願用 3 年以上閒錢承受 20% 起伏</option>
               </select>
             </div>
-          </div>
-          <div class="form-row">
-            <label for="ob-free">想補一句話給 AI（選填，例如「明年想換租屋處」或「有筆定存快到期」）</label>
-            <input id="ob-free" type="text" placeholder="例如：明年三月要搬家，希望多留一點現金" />
-          </div>
-          <button class="btn btn-primary" onclick="submitOnboarding()">🤖 整理成「AI 對我的了解」卡片</button>
-        </div>
-
-        <!-- Right: Transparent Editable Memory Cards -->
-        <div class="card">
-          <div class="card-header">
-            <h3>🧠 AI 對我的了解（可隨時修改／刪除）</h3>
-            <span class="badge badge-brand">透明記憶</span>
-          </div>
-
-          <div class="alert-box warn">
-            <strong>⚠️ 核心合規與風險隔離原則：消費習慣 ≠ 投資風險屬性</strong><br />
-            <span id="risk-separation-text">常買 3C 或看科技新聞，不代表能承受高波動虧損；所有投資承受度皆須由您獨立確認，不靠消費紀錄亂猜。</span>
-          </div>
-
-          <div id="memory-list"></div>
-
-          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
-            <input id="new-memory-input" type="text" placeholder="手動補充一條記憶（例如：每月固定寄 5,000 元給家裡）" style="flex: 1; min-width: 220px;" />
-            <button class="btn" onclick="addManualMemory()">＋ 新增確認記憶</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- MODULE 2: Deterministic 3-Bucket Engine & Two-Period Comparison -->
-    <section id="tab-buckets" class="tab-panel">
-      <div class="card" style="margin-bottom: 18px;">
-        <div class="card-header">
-          <div>
-            <h3>我的錢分三鍋（100% 確定性程式試算，絕不讓 AI 猜數字）</h3>
-            <p class="muted">先扣「保命錢」、再預留「近期要花」，剩下才是「真的多出來的錢」。</p>
-          </div>
-          <button class="btn" onclick="toggleAuditDrawer()">🧮 展開／收合手算核對算式</button>
-        </div>
-
-        <!-- Stacked Visual Bar -->
-        <div id="bucket-bar" class="bucket-stacked-bar"></div>
-        <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.88rem; margin-bottom: 14px;">
-          <span>🟩 <strong>第一鍋：保命錢（安全鎖定區）</strong></span>
-          <span>🟨 <strong>第二鍋：近期要花（近 3–12 個月）</strong></span>
-          <span>🟦 <strong>第三鍋：真的多出來的錢（可運用閒錢）</strong></span>
-        </div>
-
-        <div id="bucket-cards-grid" class="grid-3"></div>
-
-        <!-- Auditable Hand-Check Math Drawer -->
-        <div id="audit-drawer" class="alert-box" style="display: none; margin-top: 16px;">
-          <strong>📐 確定性手算核對步驟（歡迎用計算機驗算）：</strong>
-          <ul id="audit-steps-list" style="margin: 8px 0 0; padding-left: 20px;"></ul>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <!-- Near-term items editor -->
-        <div class="card">
-          <div class="card-header">
-            <h3>📅 第二鍋：近期要花項目清單</h3>
-            <span class="badge badge-warn">從存款優先預留</span>
-          </div>
-          <div id="near-term-list"></div>
-          <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-            <input id="new-nt-label" type="text" placeholder="項目名稱（例如：明年報稅）" style="flex: 2; min-width: 150px;" />
-            <input id="new-nt-amount" type="number" placeholder="金額" min="0" step="1000" style="flex: 1; min-width: 110px;" />
-            <button class="btn btn-primary" onclick="addNearTermItem()">＋ 加入近期鍋</button>
-          </div>
-        </div>
-
-        <!-- Two-Period Comparison -->
-        <div class="card">
-          <div class="card-header">
-            <h3>📊 兩期財務指標前後比較</h3>
-            <span id="comparison-badge" class="badge badge-ok">導入前基準 vs 目前試算</span>
-          </div>
-          <table>
-            <thead>
-              <tr><th>財務安全指標</th><th>前期／導入前</th><th>本期／調整後</th><th>變化</th></tr>
-            </thead>
-            <tbody id="comparison-table-body"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- MODULE 3: Plain Language Translator -->
-    <section id="tab-plans" class="tab-panel">
-      <div class="card" style="margin-bottom: 18px;">
-        <div class="card-header">
-          <div>
-            <h3>「這筆錢可以幹嘛」白話方案翻譯機</h3>
-            <p class="muted">依三鍋安全水位、用錢期限與個人興趣，翻譯為 2–3 個白話生活選項（核心穩健 ＋ 小額興趣衛星）。</p>
-          </div>
-          <button class="btn btn-primary" onclick="refreshPlans(true)">✨ 依目前興趣重新白話翻譯</button>
-        </div>
-
-        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
-          <div>
-            <span style="font-weight: 700; margin-right: 8px;">切換興趣取向（僅調整 20% 小額衛星舉例）：</span>
-            <span id="interest-chips" class="chip-group" style="display: inline-flex;"></span>
-          </div>
-          <span class="badge badge-brand">流程：確定性額度計算 ➔ AI 白話轉譯 ➔ 合規過濾</span>
-        </div>
-
-        <div id="plan-ai-summary" class="alert-box"></div>
-        <div id="plan-cards-grid" class="grid-3"></div>
-
-        <div class="alert-box ok" style="margin-top: 16px; margin-bottom: 0;">
-          <strong>🛡️ 合規紅線聲明：</strong>
-          <span id="compliance-notice">本系統僅提供白話財務概念與分散配置比例參考，絕不報個股明牌、亦不代客自動下單。</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- MODULE 4: Low-Frequency Life Event + Macro Checkup -->
-    <section id="tab-month" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>定期低頻体檢：生活變動 ＋ 時事微調（不做高頻盯盤）</h3>
-            <p class="muted">每月或每季只花 3 分鐘，遇到生活事件或總經變化時，系統自動重算三鍋水位並給一句白話確認。</p>
-          </div>
-          <button class="btn" onclick="resetMonthSimulation()">↺ 回到第 1 期基準</button>
-        </div>
-
-        <div class="grid-2" style="margin-bottom: 16px;">
-          <div>
-            <label for="scenario-select" style="font-weight: 700; display: block; margin-bottom: 6px;">選擇模擬推進的下個月情境：</label>
-            <select id="scenario-select"></select>
-          </div>
-          <div style="display: flex; align-items: flex-end; gap: 10px;">
-            <button class="btn btn-primary" style="width: 100%;" onclick="runMonthSimulation()">⏩ 模擬推進到下個月（觸發生活事件＋總經時事）</button>
-          </div>
-        </div>
-
-        <div id="month-sim-result">
-          <div class="alert-box">
-            點選上方「模擬推進到下個月」，即可即時看見：<strong>生活事件＋總經新聞 ➔ 三鍋水位重算 ➔ 「本月照舊」或「建議留現金」白話確認</strong>。
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- MODULE 5: 3-Gate Pre-Transfer Fraud Shield + Scam Pitch Mirror -->
-    <section id="tab-fraud" class="tab-panel">
-      <div class="grid-2">
-        <!-- Left: 3-Gate Pre-Transfer Behavioral Engine -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>🛡️ 事前防騙與防呆三道閘門</h3>
-              <p class="muted">在錢離開帳戶「之前」看資金行為特徵＋分級摩擦，不誤殺正常消費！</p>
+            <div class="form-group">
+              <label for="ob-free">想特別備註的話（選填）</label>
+              <input id="ob-free" type="text" placeholder="例如：明年三月要搬家，希望多留現金" />
             </div>
+            <button class="btn btn-primary btn-block" onclick="submitOnboarding()">更新我的了解卡片</button>
           </div>
-
-          <div style="margin-bottom: 12px;">
-            <div style="font-weight: 700; margin-bottom: 6px;">一鍵載入評審測試情境：</div>
-            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-              <button class="btn btn-sm" onclick="loadFraudPreset('green_laptop')">🟢 綠燈：買筆電 4.5萬</button>
-              <button class="btn btn-sm" onclick="loadFraudPreset('green_rent')">🟢 綠燈：白名單房租</button>
-              <button class="btn btn-sm" onclick="loadFraudPreset('yellow_scooter')">🟡 黃燈：買二手機車 3.8萬</button>
-              <button class="btn btn-sm" onclick="loadFraudPreset('red_scam')">🔴 紅燈：解定存挖保命錢</button>
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="form-row">
-              <label for="fg-source">扣款來源鍋別</label>
-              <select id="fg-source">
-                <option value="living">日常／彈性生活費</option>
-                <option value="near_term">第二鍋：近期預備支出</option>
-                <option value="spare">第三鍋：可運用閒錢</option>
-                <option value="safety">第一鍋：保命錢安全鎖定區（危險）</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label for="fg-recipient-type">收款對象關係</label>
-              <select id="fg-recipient-type">
-                <option value="verified_merchant">合法特約商家</option>
-                <option value="whitelist_contact">白名單房東／家人</option>
-                <option value="new_personal">首次往來陌生個人戶</option>
-                <option value="high_risk_stranger">高風險陌生個人／警示特徵戶</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="form-row">
-              <label for="fg-recipient-name">收款對象顯示名稱（模擬）</label>
-              <input id="fg-recipient-name" type="text" value="良興電子／華碩直營門市（合法特約商家）" />
-            </div>
-            <div class="form-row">
-              <label for="fg-amount">預計轉出／消費金額（元）</label>
-              <input id="fg-amount" type="number" min="100" step="1000" value="45000" />
-            </div>
-          </div>
-
-          <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px;">
-            <label style="display: flex; align-items: center; gap: 6px; font-weight: 700;">
-              <input id="fg-broke-fd" type="checkbox" /> 剛剛提前解約定存
-            </label>
-            <label style="display: flex; align-items: center; gap: 6px; font-weight: 700;">
-              <input id="fg-rapid-split" type="checkbox" /> 短時間連續分批轉出
-            </label>
-          </div>
-
-          <button class="btn btn-primary" style="width: 100%; margin-bottom: 16px;" onclick="evaluateFraudGate()">🚦 送出模擬轉帳前檢查（按確認轉帳前觸發）</button>
-
-          <div id="fraud-gate-output"></div>
-        </div>
-
-        <!-- Right: Scam Pitch Mirror -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h3>🔍 話術照妖鏡（選用防詐輔助）</h3>
-              <p class="muted">貼上可疑投資／檢警話術，系統結合「市場常理＋本人三鍋現金流」當場戳破！</p>
-            </div>
-          </div>
-
-          <div style="margin-bottom: 10px;">
-            <div style="font-weight: 700; margin-bottom: 6px;">測試話術範例：</div>
-            <div id="scam-example-btns" style="display: flex; flex-wrap: wrap; gap: 8px;"></div>
-          </div>
-
-          <div class="form-row">
-            <label for="scam-pitch-input">貼上對方的話術內容：</label>
-            <textarea id="scam-pitch-input" rows="4" placeholder="例如：老師帶單保證月配 3% 穩賺不賠，今天把定存解約轉入安全帳戶..."></textarea>
-          </div>
-
-          <button class="btn btn-danger" style="width: 100%; margin-bottom: 16px;" onclick="runScamMirror()">🪞 用照妖鏡檢視話術＋對比我的三鍋</button>
-
-          <div id="scam-mirror-output"></div>
-        </div>
+        </details>
       </div>
     </section>
   </main>
 
+  <footer class="app-footer">
+    First Pay｜僅供白話理財試算與防詐安全把關參考，內建為示範帳戶資料，不報個股明牌亦不代客下單。
+  </footer>
+
   <!-- Family / Advisor Summary Modal -->
   <div id="family-modal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <div class="card-header">
-        <h3>👨‍👩‍👧 傳給家人／理專看一眼（安心摘要卡）</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3>👨‍👩‍👧 傳給家人／專員看一眼</h3>
         <button class="btn btn-sm" onclick="closeFamilyModal()">✕ 關閉</button>
       </div>
-      <p class="muted">已自動遮蔽完整帳號，僅保留安全水位與大額保護狀態（100% 合成模擬資料）。</p>
-      <textarea id="family-summary-text" rows="9" readonly style="margin-bottom: 12px;"></textarea>
-      <div style="display: flex; gap: 10px; justify-content: flex-end;">
-        <button class="btn" onclick="copyFamilySummary()">📋 複製摘要內容</button>
+      <p class="muted">已自動隱藏完整帳號，只保留安全水位與護錢狀態。</p>
+      <textarea id="family-summary-text" rows="8" readonly style="margin-bottom: 14px;"></textarea>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button class="btn" onclick="copyFamilySummary()">📋 複製文字</button>
         <button class="btn btn-primary" onclick="closeFamilyModal()">完成</button>
       </div>
     </div>
