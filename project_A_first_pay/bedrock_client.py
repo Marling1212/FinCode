@@ -128,7 +128,7 @@ class BedrockConverseClient:
         payload = {
             "system": [{"text": system_prompt}],
             "messages": [{"role": "user", "content": [{"text": user_prompt}]}],
-            "inferenceConfig": {"maxTokens": max_tokens, "temperature": 0.25},
+            "inferenceConfig": {"maxTokens": max_tokens},
         }
         body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 

@@ -57,6 +57,21 @@ flowchart LR
 
 ---
 
+### 鐵律 4：多端公式一致、金額精度與寫入冪等
+1. **多端確定性公式校驗（Formula Parity）**：
+   - 核心計算同時存在於 `lib/financeEngine.ts`（TypeScript）、`project_A_first_pay/engine.py`（Python）、`project_A_first_pay/static/fallback_engine.js`（瀏覽器 JS），以及 `project_B_sme_copilot` 之確定性與離線引擎。
+   - 任一端修改計算公式或預警門檻時，必須以同一組**黃金測試向量（Golden Test Cases）**驗證各端輸出完全一致（數字、`alert.level`、三鍋分配），禁止前後端或離線降級算出不同結果。
+2. **金額精度與捨入守恆（Precision & Rounding）**：
+   - 禁止以浮點數直接進行累進加減而產生誤差。
+   - **台幣（NTD）**：以整數「元」為計算與顯示最小單位，除法（如 `dailySafeBudget`）一律採**無條件捨去（`Math.floor`）**，避免高估可用預算導致月底透支。
+   - **外幣（如 SME 外銷訂單）**：明確定義小數位數與匯率基準時點，並標註僅供試算、以銀行實際掛牌為準。
+   - **加總守恆**：三鍋水位分配加總必須嚴格等於總可用額，任何捨入餘數一律歸入指定吸收鍋（保命鍋或第三鍋餘裕），不得憑空多出或短少 1 元。
+3. **狀態寫入冪等性與來源優先權（Idempotency & Source Precedence）**：
+   - 所有涉及金額異動、記憶寫入或確認單送出的請求必須具備 `idempotencyKey` 與時間戳，防止網路重試或連點造成重複計算／重複執行。
+   - `UserMemory` 寫入需區分來源與確認狀態（`confirmed` vs. `inferred`）；**未經使用者明確確認之 AI 推論值（端點 ①），不得直接覆寫使用者已手動確認（`confirmed`）的數字**。
+
+---
+
 ## 三、模組對齊與目錄配置
 
 | 模組路徑 | 職責定位 | 對齊狀態 |
@@ -77,3 +92,6 @@ flowchart LR
 - [ ] 拖曳滑桿、修改數字或切換模式時，是否完全不呼叫 LLM？
 - [ ] 是否已實作 `cacheKey` 快取與無網路時的本地 Fallback？
 - [ ] `is_private_only` 私人記憶是否嚴格隔離，未出現在銀行端授權 payload 中？
+- [ ] 修改確定性公式後，是否已驗證 TS / Python / 瀏覽器 JS 三端對同一組測試資料的輸出完全一致？
+- [ ] 台幣除法與三鍋分配是否遵守無條件捨去與加總守恆（無浮點數誤差或 1 元差額）？
+- [ ] AI NLU 萃取（`inferred`）是否不會未經確認就覆寫使用者已確認（`confirmed`）的數值，且寫入具備冪等防護？
