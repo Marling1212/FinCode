@@ -3,23 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>華南 First Pay｜聽得懂人話、幫你把錢排好的 AI 銀行助理</title>
+  <title>華南 First Pay｜你的錢，現在可以幫你完成什麼？</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-wrap">
-        <div class="brand-badge">華南 × 臺大 FinTech</div>
-        <div>
-          <h1 class="brand-title">First Pay<span class="dot">.</span></h1>
-          <p class="brand-sub">華南 First Pay｜聽得懂人話、幫你把錢排好的 AI 銀行助理</p>
-        </div>
+        <h1 class="brand-title">華南 First Pay<span class="dot">.</span></h1>
       </div>
 
-      <div class="view-switcher" role="group" aria-label="視角切換">
-        <button id="btn-view-customer" class="switch-btn active" type="button">👤 個人端</button>
-        <button id="btn-view-rm" class="switch-btn" type="button">🏦 理專端（RM View）</button>
+      <div class="header-actions">
+        <button id="btn-large-plain" class="toggle-pill" type="button" aria-pressed="false">
+          Aa 大字白話模式
+        </button>
+        <div class="view-switcher" role="group" aria-label="視角切換">
+          <button id="btn-view-customer" class="switch-btn active" type="button">個人端</button>
+          <button id="btn-view-rm" class="switch-btn" type="button">理專端</button>
+        </div>
       </div>
     </div>
   </header>
@@ -27,180 +28,114 @@
   <main class="container">
     <!-- ==================== 個人端視角 ==================== -->
     <section id="customer-view">
-      <!-- 生活階段與客群模式切換 -->
-      <nav class="mode-switcher-bar" aria-label="生活階段與客群模式切換">
-        <button class="mode-card-btn" data-mode="student" type="button">
-          <span class="mode-tag">模式 A</span>
-          <strong class="mode-name">🎓 大學生生活費</strong>
-          <span class="mode-desc">看每天能安心花多少、月底防超支</span>
-        </button>
-        <button class="mode-card-btn active" data-mode="fresh_grad" type="button">
-          <span class="mode-tag">模式 B</span>
-          <strong class="mode-name">💼 職場新鮮人</strong>
-          <span class="mode-desc">第一份薪水拆解吃／穿／未來三鍋</span>
-        </button>
-        <button class="mode-card-btn" data-mode="senior" type="button">
-          <span class="mode-tag">模式 C</span>
-          <strong class="mode-name">🌿 長輩／白話大字模式</strong>
-          <span class="mode-desc">大字高對比、50 萬定存到期安心放</span>
-        </button>
-      </nav>
+      <!-- 初始畫面：中央單一聚焦入口區 -->
+      <section class="hero-entry card">
+        <h2 class="hero-heading">你的錢，現在可以幫你完成什麼？</h2>
+        <p class="hero-sub">不用懂理財術語，說一句話或直接帶入帳務，AI 幫你算好並排好。</p>
 
-      <!-- 主互動區：左對話輸入 ＋ 右即時分析結果卡片（預設載入新鮮人 $42,000） -->
-      <div class="grid-2 chat-layout">
-        <!-- 左：聽得懂人話的對話框 -->
-        <div class="card chat-card">
-          <div class="card-head-row">
-            <div>
-              <h2 class="card-title">跟 First Pay 說說你現在的狀況</h2>
-              <p class="muted small">不用背金融術語，直接點一句或輸入你的數字，右邊立刻幫你排好。</p>
-            </div>
-            <span class="pill-badge" id="active-mode-badge">職場新鮮人</span>
-          </div>
-
-          <div id="starter-pills" class="starter-pills"></div>
-
-          <div id="chat-messages" class="chat-messages">
-            <div class="chat-bubble ai" id="chat-welcome-bubble">
-              嗨！我是華南 First Pay。我已經先幫你用「剛領第一份薪水 $42,000、房租 $14,000」排好一份示範；你也可以直接打字告訴我你的真實收支！
-            </div>
-          </div>
-
-          <form id="chat-form" class="chat-input-row">
-            <input
-              id="chat-input"
-              type="text"
-              placeholder="例如：月薪 42000 房租 14000 存款 68000，想存旅遊基金"
-              autocomplete="off"
-              required
-            />
-            <button class="btn btn-primary" type="submit">送出</button>
-          </form>
-        </div>
-
-        <!-- 右：即時分析結果卡片（預設直接載入完整分析，不留空白框） -->
-        <div class="card result-hero-card">
-          <div class="card-head-row">
-            <div>
-              <h3 class="card-title" id="live-card-title">剛領第一份薪水 $42,000｜財務排程總覽</h3>
-              <p class="muted small" id="live-card-subtitle">已自動扣除固定支出並優先鎖住緊急預備金</p>
-            </div>
-            <span class="alert-chip safe" id="live-alert-chip">節奏穩健</span>
-          </div>
-
-          <div class="mini-kpi-grid">
-            <div class="mini-kpi">
-              <span class="kpi-label" id="kpi-1-label">每日安心可花</span>
-              <strong id="kpi-1-val">NT$813</strong>
-            </div>
-            <div class="mini-kpi">
-              <span class="kpi-label" id="kpi-2-label">保命安全水位</span>
-              <strong id="kpi-2-val">100%</strong>
-            </div>
-            <div class="mini-kpi highlight-kpi">
-              <span class="kpi-label" id="kpi-3-label">可運用餘裕（第三鍋）</span>
-              <strong id="kpi-3-val">NT$20,000</strong>
-            </div>
-          </div>
-
-          <!-- 動態進度條區（依模式切換顯示：吃穿未來 / 三鍋水位 / 定存安心配置） -->
-          <div id="live-buckets" class="bucket-list"></div>
-
-          <ul id="live-insights" class="insight-list"></ul>
-
-          <details class="audit-details">
-            <summary>🧮 查看確定性手算算式（程式精算，AI 不猜數字）</summary>
-            <ul id="live-audit" class="audit-list"></ul>
-          </details>
-        </div>
-      </div>
-
-      <!-- ==================== 白話翻譯對比區：這筆錢現在可以幫你幹嘛？ ==================== -->
-      <section class="card translator-section">
-        <div class="card-head-row">
-          <div>
-            <span class="tag tag-accent">白話翻譯官</span>
-            <h2 class="section-heading" id="translator-heading">這筆錢現在可以幫你幹嘛？（不講金融術語）</h2>
-            <p class="muted small" id="translator-sub">針對你算出的可用餘裕資金，用生活白話對比兩種最穩妥的放法：</p>
-          </div>
-          <div class="spare-pill" id="translator-spare-pill">本次可運用餘裕：NT$20,000</div>
-        </div>
-
-        <div id="translator-cards" class="grid-2"></div>
-
-        <!-- AI 代勞入口按鈕 + 真人理專協助按鈕 -->
-        <div class="action-cta-row">
-          <button id="btn-open-ai-action" class="btn btn-accent btn-lg" type="button">
-            ✨ 讓 AI 幫我排好這個計畫（免自己找選單）
+        <form id="entry-form" class="entry-row">
+          <input
+            id="entry-input"
+            type="text"
+            placeholder="例如：剛領 42,000 薪水、房租 14,000，想存出國基金"
+            autocomplete="off"
+          />
+          <button class="btn btn-primary" type="submit">送出</button>
+          <button id="btn-import-mock" class="btn btn-ghost" type="button">
+            直接帶入模擬銀行帳戶資料
           </button>
-          <button id="btn-need-human-rm" class="btn btn-ghost btn-lg" type="button">
-            🤝 需要真人理專協助（傳送白話摘要）
+        </form>
+
+        <div class="scenario-chips" role="group" aria-label="常見生活情境">
+          <button
+            class="scenario-chip"
+            data-prompt="手頭有 12,000 要撐 16 天，每天能花多少？"
+            type="button"
+          >
+            手頭有 12,000 要撐 16 天，每天能花多少？
           </button>
-        </div>
-
-        <!-- ==================== AI 代勞：一鍵排好確認單 (Action Card) ==================== -->
-        <div id="ai-action-card" class="ai-action-card hidden">
-          <div class="card-head-row">
-            <div>
-              <span class="tag tag-navy">AI 代勞確認單</span>
-              <h3 class="card-title">AI 已幫你填好所有設定，確認無誤就能直接送出</h3>
-            </div>
-            <button id="btn-close-action-card" class="btn btn-ghost btn-sm" type="button">收合</button>
-          </div>
-
-          <div class="action-params-grid" id="action-params-grid"></div>
-
-          <div id="action-form-area">
-            <label class="risk-confirm-check">
-              <input id="chk-risk-understood" type="checkbox" />
-              <span id="risk-confirm-label">我已看懂這筆錢的用途與風險（了解市場會有波動或流動性限制，且 AI 不代替正式投資建議）</span>
-            </label>
-            <p id="action-error-msg" class="error-msg hidden">請先勾選「我已看懂這筆錢的用途與風險」再送出。</p>
-            <button id="btn-confirm-action-plan" class="btn btn-primary full-width btn-lg" type="button">
-              ✅ 確認送出（模擬銀行授權）
-            </button>
-          </div>
-
-          <div id="action-success-area" class="action-success-box hidden">
-            <div class="success-head">🎉 已完成模擬銀行授權！你的財務計畫已正式排程</div>
-            <p id="action-success-desc" class="muted"></p>
-            <div class="progress-update-box">
-              <div class="bar-head">
-                <span id="post-action-bar-label">目標達成進度即時更新</span>
-                <strong id="post-action-bar-pct">100%</strong>
-              </div>
-              <div class="bar-track">
-                <div id="post-action-bar-fill" class="bar-fill" style="width: 100%"></div>
-              </div>
-            </div>
-          </div>
+          <button
+            class="scenario-chip"
+            data-prompt="剛領 42,000 薪水、房租 14,000，想存出國基金"
+            type="button"
+          >
+            剛領 42,000 薪水、房租 14,000，想存出國基金
+          </button>
+          <button
+            class="scenario-chip"
+            data-prompt="有一筆 50 萬定存到期，不想被複雜商品搞混"
+            type="button"
+          >
+            有一筆 50 萬定存到期，不想被複雜商品搞混
+          </button>
         </div>
       </section>
 
-      <!-- ==================== 個人記憶與銀行授權邊界 ==================== -->
-      <section class="card auth-shared">
-        <div class="card-head-row">
-          <div>
-            <span class="tag tag-navy">隱私自主與銀行邊界</span>
-            <h3 class="card-title">我的 Agent 認識我，不代表銀行要知道我的一切</h3>
-            <p class="muted small">個人端私人備忘可隨時修改或刪除，且永不傳給銀行；只有你勾選的項目會交給華南理專。</p>
-          </div>
-          <span class="pill-badge accent" id="auth-count-badge">已授權 4 / 5 項</span>
+      <!-- 送出後平滑展開的 3 個直覺結果區塊（初始完全隱藏） -->
+      <section id="results-area" class="results-area hidden">
+        <!-- 區塊 1｜一句話看懂你的錢（核心結論） -->
+        <div class="card conclusion-card">
+          <div class="block-eyebrow">區塊 1｜一句話看懂你的錢</div>
+          <p class="conclusion-text" id="conclusion-text">
+            扣掉房租與必要開銷後，你這筆錢裡有 <strong>NT$ 0</strong> 可以安心運用（每天可花 <strong>NT$ 0</strong>）。
+          </p>
+          <details class="audit-details">
+            <summary>查看數字怎麼算的（確定性算式）</summary>
+            <ul id="result-audit" class="audit-list"></ul>
+          </details>
         </div>
 
-        <div class="grid-2">
-          <div>
-            <h4 class="subhead">個人端記憶（可確認／修改／刪除）</h4>
-            <div id="memory-list" class="memory-list"></div>
-          </div>
-          <div>
-            <h4 class="subhead">理專端授權勾選單</h4>
-            <div id="auth-fields-list" class="auth-list"></div>
-            <div class="auth-actions">
-              <button id="btn-submit-auth" class="btn btn-accent full-width" type="button">
-                🤝 需要真人理專協助：傳送授權摘要並檢視理專端 →
+        <!-- 區塊 2｜我的錢可以幹嘛？（2 張白話選擇卡，零金融術語） -->
+        <div class="choices-wrap">
+          <div class="block-eyebrow">區塊 2｜我的錢可以幹嘛？</div>
+          <div class="grid-2 choices-grid">
+            <div class="card choice-card safe-choice">
+              <h3 class="choice-title" id="choice-1-title">選擇一｜隨時拿得回來的安心口袋（高利活存）</h3>
+              <p class="choice-amount" id="choice-1-amount"></p>
+              <p class="choice-desc" id="choice-1-desc">
+                零風險、明天想買機票或急用隨時能領，放著還能多領一點利息。
+              </p>
+              <button class="btn btn-emerald full-width btn-pick-choice" data-choice="safe" type="button">
+                選這個，讓 AI 幫我排好
               </button>
             </div>
+
+            <div class="card choice-card growth-choice">
+              <h3 class="choice-title" id="choice-2-title">選擇二｜放 3 年以上的增值計畫（大盤配置）</h3>
+              <p class="choice-amount" id="choice-2-amount"></p>
+              <p class="choice-desc" id="choice-2-desc">
+                每月自動撥一點錢買一籃子台灣大公司，短期會上下起伏，但放久能對抗通膨。
+              </p>
+              <button class="btn btn-accent full-width btn-pick-choice" data-choice="growth" type="button">
+                選這個，讓 AI 幫我排好
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 區塊 3｜AI 代勞一鍵確認（點擊選擇卡後顯示） -->
+        <div id="action-confirm-block" class="card action-confirm-card hidden">
+          <div class="block-eyebrow">區塊 3｜AI 代勞一鍵確認</div>
+          <h3 class="choice-title" id="action-plan-title">AI 已幫你填好金額與日期</h3>
+
+          <div id="action-params-grid" class="action-params-grid"></div>
+          <p class="action-risk-note" id="action-risk-note"></p>
+
+          <div id="action-pending-controls" class="action-btn-row">
+            <button id="btn-confirm-plan" class="btn btn-primary btn-lg" type="button">
+              確認送出
+            </button>
+            <button id="btn-handoff-rm" class="btn btn-ghost btn-lg" type="button">
+              把這份摘要轉給華南理專
+            </button>
+          </div>
+
+          <div id="action-done-banner" class="action-done-banner hidden">
+            <strong id="action-done-title">✅ 已完成模擬設定！</strong>
+            <p id="action-done-desc"></p>
+            <button id="btn-done-to-rm" class="btn btn-ghost" type="button">
+              把這份摘要轉給華南理專 →
+            </button>
           </div>
         </div>
       </section>
@@ -210,49 +145,30 @@
     <section id="rm-view" class="hidden">
       <div class="panel-header">
         <div>
-          <span class="tag tag-navy">銀行理專端（RM View）｜受託接續視角</span>
-          <h2 id="rm-customer-alias">First Pay 客戶（白話需求接續摘要）</h2>
-          <p class="muted" id="rm-summary-line">客戶已授權 4 項需求欄位。</p>
+          <span class="tag tag-navy">理專端（RM View）｜受託接續摘要</span>
+          <h2 id="rm-title">客戶白話需求與財務摘要</h2>
+          <p class="muted" id="rm-subtitle">請先於個人端輸入或帶入帳務，系統會自動整理可接手的白話摘要。</p>
         </div>
-        <button id="btn-rm-back-customer" class="btn btn-ghost" type="button">← 回個人端</button>
+        <button id="btn-rm-back" class="btn btn-ghost" type="button">← 回個人端</button>
       </div>
 
       <div class="privacy-banner">
-        <strong>🔒 隱私與合規邊界已生效：</strong>
-        <span>AI 不代替正式核身（KYC）與投資建議；個人端私人備忘與未勾選欄位已完全隔離，理專端僅接收下列客戶明確授權之摘要。</span>
+        <strong>🔒 合規與隱私邊界：</strong>
+        <span>AI 僅整理白話需求與試算摘要，不代替正式核身（KYC）與投資建議；正式商品說明與交易由華南合格理專依法執行。</span>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <h3 class="card-title">AI 整理好的白話需求與財務摘要</h3>
-          <div id="rm-authorized-items" class="rm-items"></div>
+          <h3 class="choice-title">AI 整理好的客戶需求</h3>
+          <div id="rm-summary-cards" class="rm-items"></div>
         </div>
-
         <div class="card">
-          <h3 class="card-title">理專接手建議確認事項與合規提醒</h3>
-          <div class="rm-north-star">
-            <span class="kpi-label">當前客戶模式與追蹤指標</span>
-            <div class="rm-ns-val" id="rm-mode-summary">職場新鮮人 · 首次薪轉轉換漏斗</div>
-          </div>
-          <h4 class="subhead">建議理專接手步驟：</h4>
-          <ul id="rm-questions-list" class="audit-list"></ul>
-
-          <div class="withheld-box">
-            <strong>未授權／已隱藏欄位（理專端不可見）：</strong>
-            <p id="rm-withheld-list" class="muted small"></p>
-          </div>
-          <p class="compliance-inline" id="rm-compliance-boundary"></p>
+          <h3 class="choice-title">建議理專接手步驟</h3>
+          <ul id="rm-next-steps" class="audit-list"></ul>
         </div>
       </div>
     </section>
   </main>
-
-  <footer class="footer">
-    <div class="container footer-inner">
-      <span>華南 First Pay · 臺大 × 華南金融科技黑客松（Fincode_43）</span>
-      <span>合成資料與確定性程式精算 · AI 不代替正式核身與投資建議</span>
-    </div>
-  </footer>
 
   <script src="fallback_engine.js"></script>
   <script src="app.js"></script>
