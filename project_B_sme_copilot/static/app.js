@@ -7,11 +7,10 @@
     useCloudAi: false,
     staticMode: false,
     bootstrap: null,
-    // Scenario 1
     payeeItems: [],
     selectedPayeeId: null,
-    verifications: {}, // id -> { callback_verified_via_old_master, callback_result, supervisor_approved, callback_note, attempted_untrusted_channel }
-    // Scenario 2
+    verifications: {},
+    releasedIds: {}, // tracks payments marked as dispatched in UI
     cashflowScenarios: [],
     activeScenarioId: "DELAY_ACTUAL",
     fxRate: 32.0,
@@ -41,13 +40,11 @@
 
   function fmtTwd(n) {
     const val = Math.round(Number(n || 0));
-    const sign = val < 0 ? "-" : "";
-    return sign + "NT$ " + Math.abs(val).toLocaleString("en-US");
+    return (val < 0 ? "-" : "") + "NT$ " + Math.abs(val).toLocaleString("en-US");
   }
 
   function fmtWan(n) {
-    const val = Number(n || 0) / 10000;
-    const rounded = Math.round(val * 10) / 10;
+    const rounded = Math.round((Number(n || 0) / 10000) * 10) / 10;
     return (rounded > 0 ? "+" : "") + rounded + " 萬";
   }
 
@@ -71,7 +68,7 @@
       if (url === "./api/cashflow/extract") return eng.extractCashflow(body);
       if (url === "./api/cashflow/recalculate") return eng.recalculateCashflow(body);
       if (url === "./api/bank/handoff") return eng.bankHandoff(body);
-      throw new Error("Unknown offline route: " + url);
+      throw new Error("Unknown route: " + url);
     }
     const resp = await fetch(url, {
       method: "POST",
@@ -99,79 +96,74 @@
     return (segments || [])
       .map((s) => {
         if (s.type === "equal") return esc(mode === "old" ? s.old : s.new);
-        if (mode === "old") {
-          return s.old ? '<span class="diff-old">' + esc(s.old) + "</span>" : "";
-        }
-        return s.new ? '<span class="diff-changed">' + esc(s.new) + "</span>" : "";
+        if (mode === "old") return s.old ? `<span class="diff-old">${esc(s.old)}</span>` : "";
+        return s.new ? `<span class="diff-changed">${esc(s.new)}</span>` : "";
       })
       .join("");
   }
 
-  function gateBadgeText(gate) {
-    if (gate.state_code === "PASS_UNCHANGED_ACCOUNT") return { cls: "pill-green", text: "🟢 直接綠燈過關" };
-    if (gate.state_code === "VERIFIED_READY_FOR_TREASURY") return { cls: "pill-green", text: "🟢 雙簽留證放行" };
-    if (gate.state_code === "BLOCKED_FRAUD_CONFIRMED") return { cls: "pill-red", text: "🔴 已確認詐騙攔截" };
-    if (gate.gate_color === "red") return { cls: "pill-red", text: "🔴 高風險攔截中" };
-    return { cls: "pill-yellow", text: "🟡 先查證再放行" };
+  function statusBadge(item) {
+    const g = item.gate;
+    if (state.releasedIds[item.case.id]) return { cls: "pill-green", text: "✔ 已交出納" };
+    if (g.state_code === "PASS_UNCHANGED_ACCOUNT") return { cls: "pill-green", text: "🟢 可直接付" };
+    if (g.state_code === "VERIFIED_READY_FOR_TREASURY") return { cls: "pill-green", text: "🟢 雙簽可付" };
+    if (g.state_code === "BLOCKED_FRAUD_CONFIRMED") return { cls: "pill-red", text: "🔴 已擋下詐騙" };
+    if (g.gate_color === "red") return { cls: "pill-red", text: "🔴 攔截待查" };
+    return { cls: "pill-yellow", text: "🟡 待打舊電話" };
   }
 
   function updateHeaderAndTabs() {
     const p = state.bootstrap.company_profile;
-    $("companyBanner").textContent =
-      `${p.company_name}｜統編 ${p.tax_id}｜往來銀行：${p.primary_bank}｜帳上現金：${fmtTwd(p.starting_cash_twd)}`;
+    $("companyBanner").textContent = `${p.short_name}｜華南活存 ${fmtWan(p.starting_cash_twd).replace("+", "")}`;
 
     const bs = state.bootstrap.bedrock_status;
     $("aiStatusText").textContent = state.staticMode
-      ? "雲端靜態展示引擎（100% 確定性前端穩跑）"
+      ? "前端確定性引擎運作中"
       : bs.cloud_configured
-      ? `Bedrock 就緒 (${bs.auth_mode} · <1 RPS)`
-      : "本機離線備援引擎（100% 穩跑 · 無需金鑰）";
+      ? `Amazon Bedrock (${bs.auth_mode})`
+      : "本機確定性引擎運作中";
     $("useCloudAiToggle").checked = state.useCloudAi;
     $("useCloudAiToggle").disabled = state.staticMode;
 
-    document.body.classList.toggle("lens-audit", state.lens === "audit");
     $("btnLensBoss").classList.toggle("active", state.lens === "boss");
     $("btnLensAudit").classList.toggle("active", state.lens === "audit");
 
-    // Update Payee tab summary badge
-    const blockedCount = state.payeeItems.filter((it) => !it.gate.can_release_payment).length;
+    const pendingCount = state.payeeItems.filter((it) => !it.gate.can_release_payment && it.gate.state_code !== "BLOCKED_FRAUD_CONFIRMED").length;
     const pBadge = $("tabPayeeBadge");
-    if (blockedCount > 0) {
-      pBadge.className = "pill-status pill-red";
-      pBadge.textContent = `${blockedCount} 筆待查／攔截中`;
+    if (pendingCount > 0) {
+      pBadge.className = "nav-pill pill-red";
+      pBadge.textContent = `${pendingCount} 筆待查`;
     } else {
-      pBadge.className = "pill-status pill-green";
-      pBadge.textContent = "全部已放行";
+      pBadge.className = "nav-pill pill-green";
+      pBadge.textContent = "全數已處理";
     }
 
-    // Update Cashflow tab summary badge
     if (state.cashflowEval) {
-      const cfBadge = $("tabCashflowBadge");
       const gap = state.cashflowEval.max_shortfall_twd;
+      const cfBadge = $("tabCashflowBadge");
       if (gap > 0) {
-        cfBadge.className = "pill-status pill-red";
-        cfBadge.textContent = `${state.cashflowEval.worst_week.milestone_tag} 缺口 ${Math.round(gap / 10000)} 萬`;
+        cfBadge.className = "nav-pill pill-red";
+        cfBadge.textContent = `缺口 ${Math.round(gap / 10000)} 萬`;
       } else {
-        cfBadge.className = "pill-status pill-green";
-        cfBadge.textContent = "未來 30 天發薪無虞";
+        cfBadge.className = "nav-pill pill-green";
+        cfBadge.textContent = "發薪無虞";
       }
     }
   }
 
-  /* ==================== SCENARIO 1 RENDERING ==================== */
+  /* ==================== TAB 1: PAYEE GATE ==================== */
   function renderPayeeSidebar() {
     const listEl = $("payeeCaseList");
     listEl.innerHTML = state.payeeItems
       .map((item) => {
         const c = item.case;
-        const g = item.gate;
-        const b = gateBadgeText(g);
+        const b = statusBadge(item);
         const active = c.id === state.selectedPayeeId ? "active" : "";
         return (
           `<button type="button" class="case-item ${active}" data-id="${esc(c.id)}">` +
-          `  <div class="case-item-head"><span>${esc(c.id)} · ${esc(c.preset_tag)}</span><span class="pill-status ${b.cls}">${esc(b.text)}</span></div>` +
-          `  <div class="case-item-title">${esc(c.supplier_name)}</div>` +
-          `  <div class="case-item-sub">付款 ${fmtTwd(c.payment_amount_twd)}｜${esc(c.title)}</div>` +
+          `  <div class="case-top"><span class="case-vendor">${esc(c.supplier_name)}</span><span class="nav-pill ${b.cls}">${esc(b.text)}</span></div>` +
+          `  <div class="case-amt">${fmtTwd(c.payment_amount_twd)}</div>` +
+          `  <div class="case-tag">${esc(c.preset_tag || c.title)}</div>` +
           `</button>`
         );
       })
@@ -195,145 +187,126 @@
     const ext = ai.extracted || {};
     const ver = getVer(c.id);
     const isAudit = state.lens === "audit";
+    const isReleased = Boolean(state.releasedIds[c.id]);
 
-    const heroClass = g.gate_color === "green" ? "hero-green" : g.gate_color === "yellow" ? "hero-yellow" : "hero-red";
-    const badge = gateBadgeText(g);
-
-    const riskPills = g.risk_flags.length
-      ? g.risk_flags
-          .map((f) => {
-            const label = isAudit ? `${f.code}: ${f.audit_text}` : f.boss_text;
-            const cls = f.severity === "medium" ? "pill-yellow" : "pill-red";
-            return `<span class="pill-status ${cls}">${esc(label)}</span>`;
-          })
-          .join(" ")
-      : `<span class="pill-status pill-green">${isAudit ? "NO_ANOMALY_DETECTED" : "✔ 無異常異動，帳號與過去完全相同"}</span>`;
+    const verdictCls = g.gate_color === "green" ? "verdict-green" : g.gate_color === "yellow" ? "verdict-yellow" : "verdict-red";
+    const badge = statusBadge(item);
 
     const forbiddenHtml = g.forbidden_channels.length
-      ? g.forbidden_channels.map((ch) => `<span class="forbidden-channel">${esc(ch)}</span>`).join("") +
-        `<span class="pill-status pill-red">🚫 系統禁用信中聯絡管道</span>`
-      : `<span class="subtext">無新增未核對聯絡管道</span>`;
+      ? g.forbidden_channels.map((ch) => `<span class="phone-block">${esc(ch)}</span>`).join("") +
+        `<div class="subtext" style="color:var(--red);font-weight:700;margin-top:4px;">禁止改打信裡留的電話或 LINE</div>`
+      : `<span class="subtext">無可疑新聯絡方式</span>`;
 
-    let verifyConsoleHtml = "";
+    // Primary hero CTA
+    let heroActionsHtml = "";
     if (g.state_code === "PASS_UNCHANGED_ACCOUNT") {
-      verifyConsoleHtml =
-        `<div class="verify-console" style="background:#f0fdf4;border-color:var(--green-border);">` +
-        `  <div class="release-bar">` +
-        `    <div><strong>🟢 正常例行付款（零摩擦通道）</strong><p class="subtext">收款帳號與過去 ${c.past_payment_count} 次完全相同，系統不設路障直接放行。</p></div>` +
-        `    <button type="button" class="btn btn-green" id="releasePayBtn">✔ 確認交給出納／華南網銀放行</button>` +
-        `  </div>` +
-        `</div>`;
-    } else {
+      heroActionsHtml = isReleased
+        ? `<span class="nav-pill pill-green" style="font-size:15px;padding:8px 14px;">✔ 已交由出納安排匯款</span>`
+        : `<button type="button" class="btn btn-green" id="quickReleaseBtn">✔ 直接放行匯款（${fmtTwd(c.payment_amount_twd)}）</button>`;
+    } else if (g.state_code === "VERIFIED_READY_FOR_TREASURY") {
+      heroActionsHtml = isReleased
+        ? `<span class="nav-pill pill-green" style="font-size:15px;padding:8px 14px;">✔ 已雙簽並交由出納匯款</span>`
+        : `<button type="button" class="btn btn-green" id="quickReleaseBtn">✔ 已完成雙簽，立即放行匯款</button>`;
+    } else if (g.state_code !== "BLOCKED_FRAUD_CONFIRMED") {
+      heroActionsHtml =
+        `<a class="btn btn-primary" href="tel:${esc(c.old_master.trusted_phone)}">📞 撥打舊電話 ${esc(c.old_master.trusted_phone)}</a>` +
+        `<button type="button" class="btn btn-outline" id="jumpActionBtn">填寫查證與簽核 ↓</button>`;
+    }
+
+    // Verification console (shown when account changed or blocked)
+    let actionConsoleHtml = "";
+    if (g.state_code !== "PASS_UNCHANGED_ACCOUNT") {
       const cbDisabled = g.state_code === "BLOCKED_FRAUD_CONFIRMED";
       const supDisabled = !(ver.callback_verified_via_old_master && ver.callback_result === "confirmed_legit");
-      const lockReason = !ver.callback_verified_via_old_master || ver.callback_result === "pending"
-        ? `尚未撥打舊電話 (${c.old_master.trusted_phone}) 確認`
-        : ver.callback_result === "confirmed_fraud"
-        ? "已確認為偽冒詐騙，永久鎖死禁止出款"
-        : !ver.supervisor_approved
-        ? "缺「主管雙簽確認」（缺一項即禁止放行）"
-        : ext.prompt_injection_signal
-        ? "偵測到提示詞繞過攻擊，強制鎖定等待資安覆核"
-        : "";
+      const lockText =
+        !ver.callback_verified_via_old_master || ver.callback_result === "pending"
+          ? `還沒撥打舊電話（${c.old_master.trusted_phone}）確認前，出款鎖定中`
+          : ver.callback_result === "confirmed_fraud"
+          ? "已確認為偽冒換帳，永久禁止出款"
+          : !ver.supervisor_approved
+          ? "請再勾選主管雙簽，缺一項不可放行"
+          : ext.prompt_injection_signal
+          ? "信件內含異常繞過指令，禁止放行"
+          : "查證與雙簽均已完成，可放行匯款";
 
-      verifyConsoleHtml =
-        `<div class="verify-console stack">` +
-        `  <div class="space-between">` +
-        `    <strong>🔐 防誤匯雙關卡查證台（嚴禁使用來信內的新電話／LINE）</strong>` +
-        `    <span class="subtext">狀態碼：<span class="mono">${esc(g.state_code)}</span></span>` +
-        `  </div>` +
-        `  <div class="verify-step">` +
+      actionConsoleHtml =
+        `<div class="action-box stack" id="verifyConsoleBox">` +
+        `  <div class="space-between"><strong>放行前必做兩步驟</strong><span class="subtext">${esc(c.old_master.trusted_contact)}：${esc(c.old_master.trusted_phone)}</span></div>` +
+        `  <div class="step-card">` +
         `    <div class="space-between">` +
-        `      <div><strong>第 1 關｜撥打通訊錄「舊電話」獨立核對</strong>` +
-        `        <p class="subtext">只能打：<span class="trusted-phone-box">📞 ${esc(c.old_master.trusted_phone)}（${esc(c.old_master.trusted_contact)}）</span></p>` +
-        `      </div>` +
+        `      <div><strong>1. 打原本通訊錄電話確認</strong><p class="subtext">只能打 <span class="phone-allow">${esc(c.old_master.trusted_phone)}</span></p></div>` +
         `      <div class="row">` +
-        `        <button type="button" class="btn btn-sm ${ver.callback_result === "confirmed_legit" ? "btn-green" : "btn-outline"}" id="btnCbLegit" ${cbDisabled ? "disabled" : ""}>✔ 打舊電話確認「真有換帳」</button>` +
-        `        <button type="button" class="btn btn-sm ${ver.callback_result === "confirmed_fraud" ? "btn-red" : "btn-outline"}" id="btnCbFraud">🚨 對方說沒換帳！確認詐騙並攔截</button>` +
+        `        <button type="button" class="btn btn-sm ${ver.callback_result === "confirmed_legit" ? "btn-green" : "btn-outline"}" id="btnCbLegit" ${cbDisabled ? "disabled" : ""}>✔ 對方說真有換帳</button>` +
+        `        <button type="button" class="btn btn-sm ${ver.callback_result === "confirmed_fraud" ? "btn-red" : "btn-outline"}" id="btnCbFraud">🚨 沒這回事！確認詐騙</button>` +
         `      </div>` +
         `    </div>` +
-        `    <div class="row" style="margin-top:8px;">` +
-        `      <input type="text" id="cbNoteInput" placeholder="選填通話紀錄備註（例：13:15 與王老闆娘通話確認）" value="${esc(ver.callback_note || "")}" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:7px;font-size:12.5px;" />` +
-        `    </div>` +
+        `    <input type="text" class="note-input" id="cbNoteInput" placeholder="紀錄通話備註（例：14:10 已與王老闆娘確認）" value="${esc(ver.callback_note || "")}" />` +
         `  </div>` +
-        `  <div class="verify-step ${supDisabled ? "locked" : ""}">` +
-        `    <div class="space-between">` +
-        `      <div><strong>第 2 關｜企業主管／老闆雙簽放行</strong>` +
-        `        <p class="subtext">${supDisabled ? "須先完成第 1 關舊電話確認屬實，才能進入主管雙簽（缺一項禁止放行）。" : "第 1 關查證已完成，請主管確認差異後按下雙簽。"}</p>` +
-        `      </div>` +
-        `      <label class="row" style="cursor:${supDisabled ? "not-allowed" : "pointer"};font-weight:700;">` +
-        `        <input type="checkbox" id="chkSupervisorSign" ${ver.supervisor_approved ? "checked" : ""} ${supDisabled ? "disabled" : ""} />` +
-        `        <span>我已覆核舊電話查證紀錄，同意主管雙簽</span>` +
-        `      </label>` +
-        `    </div>` +
+        `  <div class="step-card ${supDisabled ? "locked" : ""}">` +
+        `    <label class="row" style="cursor:${supDisabled ? "not-allowed" : "pointer"};font-weight:800;">` +
+        `      <input type="checkbox" id="chkSupervisorSign" style="width:20px;height:20px;" ${ver.supervisor_approved ? "checked" : ""} ${supDisabled ? "disabled" : ""} />` +
+        `      <span>2. 主管雙簽核准（須先完成第 1 步電話確認）</span>` +
+        `    </label>` +
         `  </div>` +
-        `  <div class="release-bar">` +
-        `    <div class="subtext">${g.can_release_payment ? "✅ 兩道關卡均已留證，可安全交由出納執行首筆匯款。" : "🔒 <strong>目前禁止出款：</strong>" + esc(lockReason)}</div>` +
+        `  <div class="space-between">` +
+        `    <span class="subtext" style="font-weight:700;">${g.can_release_payment ? "✅ " : "🔒 "}${esc(lockText)}</span>` +
         `    <div class="row">` +
-        `      <button type="button" class="btn btn-outline btn-sm" id="btnDownloadPayeeReceipt">下載稽核留證回執 JSON</button>` +
-        `      <button type="button" class="btn ${g.can_release_payment ? "btn-green" : ""}" id="releasePayBtn" ${g.can_release_payment ? "" : "disabled"}>${g.can_release_payment ? "✔ 核准放行首筆匯款" : "🔒 尚未完成查證，禁止按出款"}</button>` +
+        `      ${isAudit ? '<button type="button" class="btn btn-outline btn-sm" id="btnDownloadPayeeReceipt">匯出留證 JSON</button>' : ""}` +
+        `      <button type="button" class="btn ${g.can_release_payment ? "btn-green" : ""}" id="releasePayBtn" ${g.can_release_payment ? "" : "disabled"}>${isReleased ? "✔ 已交由出納匯款" : g.can_release_payment ? "✔ 核准放行這筆款項" : "🔒 尚不能按出款"}</button>` +
         `    </div>` +
         `  </div>` +
         `</div>`;
     }
 
-    const auditPanelHtml = isAudit
+    const auditBlock = isAudit
       ? `<div class="audit-panel stack">` +
-        `  <div class="space-between"><h4>🛡️ 銀行／稽核留證視角（來源可追 · 確定性狀態機 · 防竄改雜湊）</h4><span class="mono" style="font-size:11.5px;color:#5eead4;">SHA-256: ${esc(g.audit_receipt.sha256_digest.slice(0, 24))}...</span></div>` +
-        `  <div class="audit-kv">` +
-        `    <div class="audit-kv-item"><span class="audit-kv-label">外部輸入隔離邊界</span><strong>UNTRUSTED_EXTERNAL_INPUT = TRUE</strong>（禁止繞過規則）</div>` +
-        `    <div class="audit-kv-item"><span class="audit-kv-label">AI 擷取引擎與速率控制</span><strong>${esc(ai.provider)}</strong> · ${esc(ai.rate_limit_enforced)} (${ai.latency_ms}ms)</div>` +
-        `    <div class="audit-kv-item"><span class="audit-kv-label">依賴信中未核新電話比率</span><strong>0% (used_unverified_email_channel: false)</strong></div>` +
-        `    <div class="audit-kv-item"><span class="audit-kv-label">銀行戶名核驗邊界</span><strong>${esc(g.audit_receipt.bank_account_name_status)}</strong></div>` +
+        `  <div class="space-between"><h4>稽核與安全邊界紀錄</h4><button type="button" class="btn btn-outline btn-sm" id="btnDownloadPayeeReceiptAudit">下載 JSON 稽核回執</button></div>` +
+        `  <div class="audit-grid">` +
+        `    <div class="audit-cell"><span>狀態碼</span><strong class="mono">${esc(g.state_code)}</strong></div>` +
+        `    <div class="audit-cell"><span>外部信件隔離</span><strong>UNTRUSTED_EXTERNAL_INPUT</strong></div>` +
+        `    <div class="audit-cell"><span>依賴信中新聯絡管道</span><strong>0%（強制禁用）</strong></div>` +
+        `    <div class="audit-cell"><span>SHA-256 防竄改雜湊</span><strong class="mono">${esc(g.audit_receipt.sha256_digest.slice(0, 20))}...</strong></div>` +
         `  </div>` +
         `  <pre class="json-preview">${esc(JSON.stringify(g.audit_receipt, null, 2))}</pre>` +
         `</div>`
       : "";
 
     $("payeeDetailPane").innerHTML =
-      `<div class="hero-verdict ${heroClass}">` +
-      `  <div class="hero-kicker"><span>${isAudit ? "確定性閘門結論 · " + esc(g.state_code) : "白話一句話結論"}</span><span class="pill-status ${badge.cls}">${esc(badge.text)}</span></div>` +
-      `  <p class="hero-headline">${esc(g.boss_headline)}</p>` +
-      `  <ul class="hero-steps">${g.boss_steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` +
+      `<div class="verdict-card ${verdictCls}">` +
+      `  <div class="verdict-meta">` +
+      `    <span class="verdict-amount">${esc(c.supplier_name)} · ${fmtTwd(c.payment_amount_twd)}</span>` +
+      `    <span class="nav-pill ${badge.cls}">${esc(badge.text)}</span>` +
+      `  </div>` +
+      `  <p class="verdict-headline">${esc(g.boss_headline)}</p>` +
+      `  <p class="verdict-sub">${esc(g.boss_steps[0] || "")}</p>` +
+      (heroActionsHtml ? `  <div class="verdict-actions">${heroActionsHtml}</div>` : "") +
       `</div>` +
       `<div class="card stack">` +
-      `  <div class="space-between">` +
-      `    <div><strong>${esc(c.supplier_name)}</strong> <span class="subtext">｜發票 ${esc(c.invoice_no)}｜到期日 ${esc(c.due_date)}</span></div>` +
-      `    <div style="font-size:18px;font-weight:800;color:var(--brand-dark);">本次付款：${fmtTwd(c.payment_amount_twd)}</div>` +
-      `  </div>` +
-      `  <div class="row">${riskPills}</div>` +
-      `  <div class="grid-2">` +
-      `    <div class="compare-card compare-trusted">` +
-      `      <h4><span>✅ ${isAudit ? "已核舊主檔（唯一可信來源）" : "以前通訊錄記的（可信老資料）"}</span><span class="pill-status pill-green">已用 ${c.past_payment_count} 次</span></h4>` +
-      `      <table class="kv-table">` +
-      `        <tr><th>舊銀行</th><td>${esc(c.old_master.bank)}</td></tr>` +
-      `        <tr><th>舊帳號</th><td class="mono">${renderDiffHtml(g.account_diff_segments, "old")}</td></tr>` +
-      `        <tr><th>可信電話</th><td><span class="trusted-phone-box">📞 ${esc(c.old_master.trusted_phone)}（${esc(c.old_master.trusted_contact)}）</span></td></tr>` +
-      `        <tr><th>可信信箱</th><td class="mono">${renderDiffHtml(g.domain_diff_segments, "old") ? esc(c.old_master.trusted_email.split("@")[0]) + "@" + renderDiffHtml(g.domain_diff_segments, "old") : esc(c.old_master.trusted_email)}</td></tr>` +
-      `      </table>` +
+      `  <div class="diff-grid">` +
+      `    <div class="diff-box diff-box-old">` +
+      `      <h3>✅ 原本通訊錄記的（可信）</h3>` +
+      `      <div class="field-row"><span class="field-label">銀行與帳號（已匯 ${c.past_payment_count} 次）</span><div class="field-val mono">${esc(c.old_master.bank)}<br/>${renderDiffHtml(g.account_diff_segments, "old")}</div></div>` +
+      `      <div class="field-row"><span class="field-label">可信電話與窗口</span><div class="field-val"><span class="phone-allow">📞 ${esc(c.old_master.trusted_phone)}（${esc(c.old_master.trusted_contact)}）</span></div></div>` +
       `    </div>` +
-      `    <div class="compare-card ${g.account_changed || !g.domain_match ? "compare-untrusted" : "compare-clean"}">` +
-      `      <h4><span>${g.account_changed ? "⚠️" : "📄"} ${isAudit ? "來信擷取異動（UNTRUSTED_EXTERNAL_INPUT）" : "這封信要你改匯的資料（未核實！）"}</span></h4>` +
-      `      <table class="kv-table">` +
-      `        <tr><th>來信銀行</th><td>${esc(ext.claimed_new_bank || "未註明")}</td></tr>` +
-      `        <tr><th>要求帳號</th><td class="mono">${ext.claimed_new_account ? renderDiffHtml(g.account_diff_segments, "new") : '<span class="text-red">（無具體帳號／要求點連結）</span>'}</td></tr>` +
-      `        <tr><th>信中電話</th><td>${forbiddenHtml}</td></tr>` +
-      `        <tr><th>寄件信箱</th><td class="mono">${esc(c.incoming_email.sender_email.split("@")[0])}@${renderDiffHtml(g.domain_diff_segments, "new")}</td></tr>` +
-      `      </table>` +
+      `    <div class="diff-box ${g.account_changed || !g.domain_match ? "diff-box-new" : "diff-box-ok"}">` +
+      `      <h3>${g.account_changed || !g.domain_match ? "⚠️ 這封信要求的變更（未確認）" : "✔ 本次請款資料（完全吻合）"}</h3>` +
+      `      <div class="field-row"><span class="field-label">要求匯入帳號</span><div class="field-val mono">${ext.claimed_new_account ? renderDiffHtml(g.account_diff_segments, "new") : '<span class="text-red">未提供帳號或夾帶不明連結</span>'}</div></div>` +
+      `      <div class="field-row"><span class="field-label">寄件信箱比對</span><div class="field-val mono" style="font-size:14.5px;">${esc(c.incoming_email.sender_email.split("@")[0])}@${renderDiffHtml(g.domain_diff_segments, "new")}</div></div>` +
+      `      <div class="field-row"><span class="field-label">信中附帶聯絡方式</span><div class="field-val">${forbiddenHtml}</div></div>` +
       `    </div>` +
       `  </div>` +
-      `  <div>` +
-      `    <div class="space-between" style="margin-bottom:6px;"><strong style="font-size:13px;">📩 來信原文摘要（AI 僅擷取欄位，絕不採信信內放行指令）</strong><span class="subtext">主旨：${esc(c.incoming_email.subject)}</span></div>` +
+      actionConsoleHtml +
+      `  <details class="clean-details" ${isAudit ? "open" : ""}>` +
+      `    <summary>查看來信原文（發票 ${esc(c.invoice_no)} · 到期 ${esc(c.due_date)}）</summary>` +
       `    <div class="email-quote">${esc(c.incoming_email.raw_body)}</div>` +
-      `  </div>` +
-      verifyConsoleHtml +
-      auditPanelHtml +
+      `  </details>` +
+      auditBlock +
       `</div>`;
 
-    bindPayeeDetailEvents(item);
+    bindPayeeEvents(item);
   }
 
-  function bindPayeeDetailEvents(item) {
+  function bindPayeeEvents(item) {
     const c = item.case;
     const ver = getVer(c.id);
 
@@ -377,21 +350,30 @@
       });
     }
 
-    const dlBtn = $("btnDownloadPayeeReceipt");
-    if (dlBtn) {
-      dlBtn.addEventListener("click", () => {
-        downloadJson(`HuaNan-BizGuard-Receipt-${c.id}.json`, item.gate.audit_receipt);
+    const jumpBtn = $("jumpActionBtn");
+    if (jumpBtn) {
+      jumpBtn.addEventListener("click", () => {
+        const box = $("verifyConsoleBox");
+        if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
       });
     }
 
+    const doRelease = () => {
+      state.releasedIds[c.id] = true;
+      renderPayee();
+      updateHeaderAndTabs();
+    };
+
+    const quickRel = $("quickReleaseBtn");
+    if (quickRel) quickRel.addEventListener("click", doRelease);
+
     const relBtn = $("releasePayBtn");
-    if (relBtn) {
-      relBtn.addEventListener("click", () => {
-        alert(
-          `✅ 已完成防誤匯檢核與留證（狀態：${item.gate.state_code}）。\n正式匯款請由貴司出納人員透過華南銀行企網銀放行，本系統已保存 SHA-256 稽核回執！`
-        );
-      });
-    }
+    if (relBtn) relBtn.addEventListener("click", doRelease);
+
+    const dl1 = $("btnDownloadPayeeReceipt");
+    if (dl1) dl1.addEventListener("click", () => downloadJson(`HuaNan-Receipt-${c.id}.json`, item.gate.audit_receipt));
+    const dl2 = $("btnDownloadPayeeReceiptAudit");
+    if (dl2) dl2.addEventListener("click", () => downloadJson(`HuaNan-Receipt-${c.id}.json`, item.gate.audit_receipt));
   }
 
   function renderPayee() {
@@ -399,65 +381,53 @@
     renderPayeeDetail();
   }
 
-  /* ==================== SCENARIO 2 RENDERING ==================== */
+  /* ==================== TAB 2: 30-DAY CASHFLOW ==================== */
   function buildCashflowSvg(beforeSeries, afterSeries) {
-    const w = 680;
-    const h = 240;
-    const padL = 56;
-    const padR = 24;
+    const w = 640;
+    const h = 220;
+    const padL = 52;
+    const padR = 16;
     const padT = 24;
-    const padB = 42;
-    const allVals = [...beforeSeries, ...afterSeries].map((r) => r.closing_cash_twd).concat([0, 4000000, -1800000]);
+    const padB = 38;
+    const allVals = [...beforeSeries, ...afterSeries].map((r) => r.closing_cash_twd).concat([0, 3800000, -1600000]);
     const maxV = Math.max(...allVals);
     const minV = Math.min(...allVals);
     const range = maxV - minV || 1;
-
     const toY = (val) => padT + ((maxV - val) / range) * (h - padT - padB);
     const zeroY = toY(0);
     const slotW = (w - padL - padR) / afterSeries.length;
 
-    const gridLines = [maxV, maxV / 2, 0, minV].map((val) => {
-      const y = toY(val);
-      const isZero = val === 0;
-      return (
-        `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" ` +
-        `stroke="${isZero ? "#334155" : "#e2e8f0"}" stroke-width="${isZero ? "1.6" : "1"}" ${isZero ? "" : 'stroke-dasharray="4 3"'} />` +
-        `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#64748b">${Math.round(val / 10000)}萬</text>`
-      );
-    }).join("");
+    const grid = [maxV, 0, minV]
+      .map((val) => {
+        const y = toY(val);
+        return (
+          `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="${val === 0 ? "#334155" : "#e2e8f0"}" stroke-width="${val === 0 ? "1.6" : "1"}" />` +
+          `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="#64748b">${Math.round(val / 10000)}萬</text>`
+        );
+      })
+      .join("");
 
     const bars = afterSeries
       .map((a, idx) => {
         const b = beforeSeries[idx];
         const cx = padL + idx * slotW + slotW / 2;
         const barW = 28;
-
         const bY = b.closing_cash_twd >= 0 ? toY(b.closing_cash_twd) : zeroY;
-        const bH = Math.max(3, Math.abs(toY(b.closing_cash_twd) - zeroY));
-
+        const bH = Math.max(4, Math.abs(toY(b.closing_cash_twd) - zeroY));
         const aY = a.closing_cash_twd >= 0 ? toY(a.closing_cash_twd) : zeroY;
-        const aH = Math.max(3, Math.abs(toY(a.closing_cash_twd) - zeroY));
-        const aColor = a.closing_cash_twd < 0 ? "#dc2626" : "#0d9488";
-
-        const labelY = a.closing_cash_twd >= 0 ? aY - 6 : aY + aH + 13;
-        const payrollTag = a.is_critical_payroll ? "★發薪週" : "";
-
+        const aH = Math.max(4, Math.abs(toY(a.closing_cash_twd) - zeroY));
+        const aCol = a.closing_cash_twd < 0 ? "#dc2626" : "#0d9488";
+        const lblY = a.closing_cash_twd >= 0 ? aY - 6 : aY + aH + 15;
         return (
-          `<rect x="${(cx - barW - 3).toFixed(1)}" y="${bY.toFixed(1)}" width="${barW}" height="${bH.toFixed(1)}" rx="4" fill="#94a3b8" opacity="0.7" />` +
-          `<rect x="${(cx + 3).toFixed(1)}" y="${aY.toFixed(1)}" width="${barW}" height="${aH.toFixed(1)}" rx="4" fill="${aColor}" />` +
-          `<text x="${(cx + 3 + barW / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${aColor}">${Math.round(a.closing_cash_twd / 10000)}萬</text>` +
-          `<text x="${cx.toFixed(1)}" y="${h - 20}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f2529">W${a.week} (${esc(a.date_range)})</text>` +
-          `<text x="${cx.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${a.is_critical_payroll ? "#b91c1c" : "#64748b"}">${esc(payrollTag || a.milestone_tag)}</text>`
+          `<rect x="${(cx - barW - 3).toFixed(1)}" y="${bY.toFixed(1)}" width="${barW}" height="${bH.toFixed(1)}" rx="5" fill="#94a3b8" opacity="0.65" />` +
+          `<rect x="${(cx + 3).toFixed(1)}" y="${aY.toFixed(1)}" width="${barW}" height="${aH.toFixed(1)}" rx="5" fill="${aCol}" />` +
+          `<text x="${(cx + 3 + barW / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" font-size="13" font-weight="800" fill="${aCol}">${Math.round(a.closing_cash_twd / 10000)}萬</text>` +
+          `<text x="${cx.toFixed(1)}" y="${h - 16}" text-anchor="middle" font-size="13" font-weight="800" fill="${a.is_critical_payroll ? "#b91c1c" : "#0f2428"}">W${a.week}${a.is_critical_payroll ? " 發薪" : ""}</text>`
         );
       })
       .join("");
 
-    return (
-      `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;background:#fbfdfd;border:1px solid var(--border);border-radius:10px;">` +
-      gridLines +
-      bars +
-      `</svg>`
-    );
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;background:#fbfdfd;border:1px solid var(--border);border-radius:12px;">${grid}${bars}</svg>`;
   }
 
   function renderCashflow() {
@@ -465,12 +435,32 @@
     if (!cf) return;
     const isAudit = state.lens === "audit";
 
-    // Scenario Pills
+    // Hero Card
+    const isBad = cf.max_shortfall_twd > 0;
+    const heroCls = isBad ? "verdict-red" : "verdict-green";
+    $("cashflowHeroPane").innerHTML =
+      `<div class="verdict-card ${heroCls}">` +
+      `  <div class="verdict-meta">` +
+      `    <span class="verdict-amount">${isBad ? `12/20 發薪日資金缺口：-${Math.round(cf.max_shortfall_twd / 10000)} 萬元` : "未來 30 天發薪現金充裕"}</span>` +
+      `    <span class="nav-pill ${isBad ? "pill-red" : "pill-green"}">${isBad ? "🔴 需短期調度" : "🟢 不用借款"}</span>` +
+      `  </div>` +
+      `  <p class="verdict-headline">${esc(cf.boss_headline)}</p>` +
+      `  <p class="verdict-sub">${esc(cf.comparison_text)}</p>` +
+      (isBad
+        ? `<div class="verdict-actions"><button type="button" class="btn btn-primary" id="jumpBankBtn">🏦 查看華南短期週轉金試算 ↓</button></div>`
+        : "") +
+      `</div>`;
+
+    const jumpBank = $("jumpBankBtn");
+    if (jumpBank) {
+      jumpBank.addEventListener("click", () => {
+        $("cashflowBankCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+
+    // Toolbar pills
     $("cashflowScenarioPills").innerHTML = state.cashflowScenarios
-      .map(
-        (sc) =>
-          `<button type="button" class="pill-btn ${sc.id === state.activeScenarioId ? "active" : ""}" data-sc="${esc(sc.id)}">${esc(sc.label)}</button>`
-      )
+      .map((sc) => `<button type="button" class="pill-btn ${sc.id === state.activeScenarioId ? "active" : ""}" data-sc="${esc(sc.id)}">${esc(sc.label)}</button>`)
       .join("");
     $("cashflowScenarioPills")
       .querySelectorAll(".pill-btn")
@@ -489,53 +479,60 @@
         });
       });
 
-    // Hero Card
-    const heroCls = cf.gate_color === "green" ? "hero-green" : "hero-red";
-    $("cashflowHeroPane").innerHTML =
-      `<div class="hero-verdict ${heroCls}">` +
-      `  <div class="hero-kicker"><span>${isAudit ? "確定性 30 天現金流重算結論 · " + esc(cf.liquidity_type) : "白話一句話結論"}</span>` +
-      `    <span class="pill-status ${cf.max_shortfall_twd > 0 ? "pill-red" : "pill-green"}">${cf.max_shortfall_twd > 0 ? "🔴 最高缺口 " + fmtTwd(cf.max_shortfall_twd) : "🟢 資金安全充裕"}</span></div>` +
-      `  <p class="hero-headline">${esc(cf.boss_headline)}</p>` +
-      `  <div class="hero-compare-pill">📊 改期前後對比：${esc(cf.comparison_text)}</div>` +
-      `</div>`;
+    // Left Card: Chart + Clean 3-column table
+    $("cashflowChartCard").innerHTML =
+      `<div class="space-between"><h3 style="margin:0;font-size:17px;">未來 30 天帳上餘額</h3>` +
+      `<div class="row subtext"><span style="color:#94a3b8;">■ 原本</span><span style="color:#0d9488;">■ 安全</span><span style="color:#dc2626;">■ 缺口</span></div></div>` +
+      buildCashflowSvg(cf.before_series, cf.after_series) +
+      `<table class="data-table">` +
+      `  <thead><tr><th>週別與大事</th><th>預估支出</th><th>帳上餘額</th></tr></thead>` +
+      `  <tbody>` +
+      cf.after_series
+        .map((row) => {
+          const bad = row.closing_cash_twd < 0;
+          return (
+            `<tr class="${bad ? "row-danger" : ""}">` +
+            `  <td><strong>W${row.week}</strong> ${esc(row.date_range)}<div class="subtext">${esc(row.plain_desc)}</div></td>` +
+            `  <td class="mono">-${fmtWan(row.outflow_twd).replace("+", "")}</td>` +
+            `  <td class="mono ${bad ? "text-red" : "text-green"}">${fmtWan(row.closing_cash_twd)}${bad ? " 缺口" : ""}</td>` +
+            `</tr>`
+          );
+        })
+        .join("") +
+      `  </tbody>` +
+      `</table>`;
 
-    // Left Card: AI Email Extraction + 1-Click Human Verification
-    const focusOrder = state.bootstrap.export_orders[0];
-    const emailTxt = state.focusOverride.email_snippet || focusOrder.email_snippet;
+    // Right Card: Interactive Order Adjustment
     const fo = state.focusOverride;
+    const emailTxt = fo.email_snippet || state.bootstrap.export_orders[0].email_snippet;
     const remUsd = Math.max(0, Number(fo.total_order_amt) - Number(fo.already_paid_amt));
-    const aiMeta = fo.ai_meta || state.bootstrap.focus_order_ai;
 
     $("cashflowOrderCard").innerHTML =
       `<div class="space-between">` +
-      `  <h3 style="margin:0;font-size:15.5px;">1️⃣ AI 讀客戶改期信 ＋ 一鍵核對欄位</h3>` +
-      `  <button type="button" class="btn btn-outline btn-sm" id="openCustomExportBtn">✏️ 改寫／測試買家來信</button>` +
+      `  <h3 style="margin:0;font-size:17px;">客戶改期計算明細</h3>` +
+      `  <button type="button" class="btn btn-outline btn-sm" id="openCustomExportBtn">✏️ 貼上新客戶來信</button>` +
       `</div>` +
-      `<div class="email-quote">${esc(emailTxt)}</div>` +
-      `<div class="extract-form">` +
+      `<div class="edit-grid">` +
       `  <label>訂單總額 (USD)<input type="number" id="inpTotalUsd" value="${esc(fo.total_order_amt)}" /></label>` +
-      `  <label>已收訂金（自動扣除防重算！）<input type="number" id="inpPaidUsd" value="${esc(fo.already_paid_amt)}" /></label>` +
-      `  <label>新入帳週別` +
+      `  <label>已收訂金（自動扣除）<input type="number" id="inpPaidUsd" value="${esc(fo.already_paid_amt)}" /></label>` +
+      `  <label>預計入帳週別` +
       `    <select id="inpNewWeek">` +
       `      <option value="1" ${fo.new_week === 1 ? "selected" : ""}>W1 (12/04–12/10)</option>` +
-      `      <option value="2" ${fo.new_week === 2 ? "selected" : ""}>W2 (12/11–12/17 · 原訂)</option>` +
+      `      <option value="2" ${fo.new_week === 2 ? "selected" : ""}>W2 (12/11–12/17)</option>` +
       `      <option value="3" ${fo.new_week === 3 ? "selected" : ""}>W3 (12/18–12/24)</option>` +
-      `      <option value="4" ${fo.new_week === 4 ? "selected" : ""}>W4 (12/25–01/01 · 延後2週)</option>` +
+      `      <option value="4" ${fo.new_week === 4 ? "selected" : ""}>W4 (12/25–01/01)</option>` +
       `    </select>` +
       `  </label>` +
-      `  <label>本次重算未收餘額<input type="text" readonly value="USD ${remUsd.toLocaleString("en-US")} (≈ ${fmtTwd(remUsd * cf.fx_rate)})" style="background:#eef7f6;font-weight:800;color:var(--brand-dark);" /></label>` +
+      `  <label>尚未入帳餘額<input type="text" readonly value="USD ${remUsd.toLocaleString("en-US")}" style="background:#eef7f6;font-weight:800;" /></label>` +
       `</div>` +
-      `<div class="space-between">` +
-      `  <span class="subtext">${fo.confirmed ? "✅ 已由人員核對來源無誤" : "請確認 AI 擷取的金額與週別是否正確"}</span>` +
-      `  <button type="button" class="btn btn-primary btn-sm" id="btnConfirmRecalc">✔ 一鍵核對並重算 30 天水位</button>` +
-      `</div>` +
+      `<button type="button" class="btn btn-primary" id="btnConfirmRecalc">✔ 套用數字並重算現金流</button>` +
+      `<details class="clean-details" ${isAudit ? "open" : ""}>` +
+      `  <summary>查看買方改期來信原文</summary>` +
+      `  <div class="email-quote">${esc(emailTxt)}</div>` +
+      `</details>` +
       (isAudit
-        ? `<div class="audit-panel">` +
-          `  <h4>🛡️ 確定性防重算公式與 AI 擷取來源</h4>` +
-          `  <div class="subtext" style="color:#a7f3d0;">餘額 = max(0, Total ${fo.total_order_amt.toLocaleString()} - AlreadyPaid ${fo.already_paid_amt.toLocaleString()}) = USD ${remUsd.toLocaleString()}（嚴防訂金重複入帳）</div>` +
-          `  <div class="subtext" style="color:#88b5b1;margin-top:4px;">擷取引擎：${esc(aiMeta.provider)}｜隔離標籤：UNTRUSTED_EXTERNAL_INPUT</div>` +
-          `</div>`
-        : `<div class="subtext">📌 其他 2 筆出口訂單（歐盟 W1 收 5 萬美元、新加坡 W4 收 4 萬美元）已同步計入總水位。</div>`);
+        ? `<div class="audit-panel"><h4>確定性防重算公式</h4><div>未收餘額 = max(0, ${fo.total_order_amt.toLocaleString()} - ${fo.already_paid_amt.toLocaleString()}) = USD ${remUsd.toLocaleString()}（不會把已收訂金重複算入）</div></div>`
+        : "");
 
     $("openCustomExportBtn").addEventListener("click", () => {
       $("custExportBody").value = emailTxt;
@@ -550,103 +547,63 @@
       await recalcCashflow();
     });
 
-    // Right Card: Chart + Weekly Breakdown Table
-    $("cashflowChartCard").innerHTML =
-      `<div class="space-between">` +
-      `  <h3 style="margin:0;font-size:15.5px;">2️⃣ 未來 30 天帳上現金水位（改期前 vs 改期後）</h3>` +
-      `  <div class="row subtext"><span style="color:#94a3b8;">■ 改期前</span><span style="color:#0d9488;">■ 改期後安全</span><span style="color:#dc2626;">■ 帳上見底缺口</span></div>` +
-      `</div>` +
-      buildCashflowSvg(cf.before_series, cf.after_series) +
-      `<table class="data-table">` +
-      `  <thead><tr><th>週別與重要支出</th><th>預期收款 (USD)</th><th>要付出去的錢</th><th>改期前餘額</th><th>改期後餘額</th></tr></thead>` +
-      `  <tbody>` +
-      cf.after_series
-        .map((row, idx) => {
-          const b = cf.before_series[idx];
-          const isBad = row.closing_cash_twd < 0;
-          return (
-            `<tr class="${isBad ? "row-danger" : ""}">` +
-            `  <td><strong>W${row.week}</strong> ${esc(row.date_range)}<div class="subtext">${esc(isAudit ? row.milestone_tag : row.plain_desc)}</div></td>` +
-            `  <td class="mono">${row.inflow_usd > 0 ? "+USD " + row.inflow_usd.toLocaleString("en-US") : "—"}</td>` +
-            `  <td class="mono">-${fmtWan(row.outflow_twd).replace("+", "")}</td>` +
-            `  <td class="mono">${fmtWan(b.closing_cash_twd)}</td>` +
-            `  <td class="mono ${isBad ? "text-red" : "text-green"}">${fmtWan(row.closing_cash_twd)} ${isBad ? "🚨缺口" : "✔"}</td>` +
-            `</tr>`
-          );
-        })
-        .join("") +
-      `  </tbody>` +
-      `</table>`;
-
-    // Bank Handoff & Minimal Disclosure Card
+    // Bank Handoff Card
     const pkg = cf.minimal_disclosure_package;
     const ticket = state.handoffReceipt;
 
     $("cashflowBankCard").innerHTML =
-      `<div class="space-between">` +
-      `  <div><h3 style="margin:0;font-size:16px;">3️⃣ 一鍵接上華南銀行調度（只帶必要欄位，不外洩商業機密）</h3>` +
-      `  <p class="subtext">依確定性缺口試算建議選項，整理成「最小必要授權摘要」交給華南企金／外匯 RM 人工評估。</p></div>` +
-      `  <button type="button" class="btn btn-outline btn-sm" id="btnDownloadFxPkg">下載最小授權摘要 JSON</button>` +
+      `<div class="space-between"><h3 style="margin:0;font-size:17px;">華南銀行資金調度與避險建議</h3>` +
+      (isAudit ? `<button type="button" class="btn btn-outline btn-sm" id="btnDownloadFxPkg">下載授權摘要 JSON</button>` : "") +
       `</div>` +
-      `<div class="grid-2">` +
+      `<div class="diff-grid">` +
       cf.bank_options
         .map((opt) => {
           const checked = state.selectedBankOptions.includes(opt.option_id) ? "checked" : "";
           const amtText = opt.recommended_amount_twd
-            ? `建議額度：${fmtTwd(opt.recommended_amount_twd)}（${opt.tenor_days} 天期）`
-            : `涵蓋未收部位：USD ${Number(opt.recommended_amount_usd).toLocaleString("en-US")}`;
+            ? `建議額度：${fmtTwd(opt.recommended_amount_twd)}（${opt.tenor_days} 天）`
+            : `涵蓋部位：USD ${Number(opt.recommended_amount_usd).toLocaleString("en-US")}`;
           return (
-            `<label class="compare-card" style="cursor:pointer;border-top:4px solid var(--brand);">` +
-            `  <div class="space-between"><strong><input type="checkbox" class="bank-opt-chk" value="${esc(opt.option_id)}" ${checked} /> ${esc(opt.title)}</strong></div>` +
-            `  <div style="margin:6px 0;font-weight:800;color:var(--brand);">${esc(amtText)}</div>` +
+            `<label class="bank-opt-card">` +
+            `  <div class="bank-opt-title"><input type="checkbox" class="bank-opt-chk" value="${esc(opt.option_id)}" ${checked} /> ${esc(opt.title)}</div>` +
+            `  <div class="bank-opt-amt">${esc(amtText)}</div>` +
             `  <p class="subtext">${esc(opt.plain_reason)}</p>` +
             `</label>`
           );
         })
         .join("") +
       `</div>` +
-      `<div class="disclosure-grid">` +
-      `  <div class="disc-box disc-shared">` +
-      `    <h5>🟢 本次授權提供給華南 RM 的必要資料（最小揭露）</h5>` +
-      `    <ul>` +
-      `      <li>企業統編：${esc(pkg.company_identifier)}</li>` +
-      `      <li>預估資金缺口：<strong>${fmtTwd(pkg.shared_fields.peak_shortfall_twd)}</strong>（區間：${esc(pkg.shared_fields.peak_shortfall_window)}）</li>` +
-      `      <li>建議短期週轉緩衝：${fmtTwd(pkg.shared_fields.recommended_bridge_twd)}</li>` +
-      `      <li>僅附延後訂單佐證狀態（${pkg.shared_fields.delayed_orders_summary.length} 筆改期訂單）</li>` +
-      `    </ul>` +
+      `<details class="clean-details" ${isAudit ? "open" : ""}>` +
+      `  <summary>查看傳送給華南銀行的資料範圍（商業機密已自動遮蔽）</summary>` +
+      `  <div class="diff-grid" style="margin-top:12px;">` +
+      `    <div class="disc-box disc-shared"><h4>🟢 只提供這些必要欄位</h4><ul>` +
+      `      <li>預估資金缺口：${fmtTwd(pkg.shared_fields.peak_shortfall_twd)}（${esc(pkg.shared_fields.peak_shortfall_window)}）</li>` +
+      `      <li>建議週轉緩衝：${fmtTwd(pkg.shared_fields.recommended_bridge_twd)}</li>` +
+      `      <li>改期訂單佐證：${pkg.shared_fields.delayed_orders_summary.length} 筆</li>` +
+      `    </ul></div>` +
+      `    <div class="disc-box disc-withheld"><h4>🔒 絕不外傳的公司機密</h4><ul>${pkg.strictly_withheld_secrets.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>` +
       `  </div>` +
-      `  <div class="disc-box disc-withheld">` +
-      `    <h5>🔒 嚴格鎖在公司內部、絕不外傳的商業機密</h5>` +
-      `    <ul>${pkg.strictly_withheld_secrets.map((s) => `<li>🚫 ${esc(s)}</li>`).join("")}</ul>` +
-      `  </div>` +
-      `</div>` +
-      `<div class="release-bar">` +
-      `  <div class="subtext">⚖️ <strong>合規邊界：</strong>${esc(pkg.compliance_guardrails.regulation_ref)}</div>` +
-      `  <button type="button" class="btn btn-primary" id="btnSubmitRmHandoff">🏦 核對無誤，一鍵預約華南 RM 人工諮詢</button>` +
+      `</details>` +
+      `<div class="space-between">` +
+      `  <span class="subtext">只預約華南專員人工評估，系統不會自動借錢或換匯。</span>` +
+      `  <button type="button" class="btn btn-primary" id="btnSubmitRmHandoff">🏦 一鍵預約華南專員諮詢</button>` +
       `</div>` +
       (ticket
-        ? `<div class="rm-ticket">` +
-          `  <div class="space-between"><strong>✅ 已建立華南企金／外匯 RM 人工諮詢預約單：${esc(ticket.handoff_ticket_id)}</strong><span class="mono">SHA-256: ${esc(ticket.receipt_sha256.slice(0, 20))}...</span></div>` +
-          `  <p class="subtext" style="margin-top:4px;color:#065f46;">授權人：${esc(ticket.authorized_by)}｜狀態：待華南 RM 人工聯繫授信與外匯核對（自動動撥：NO｜自動換匯：NO）。</p>` +
-          `</div>`
+        ? `<div class="rm-ticket"><strong>✅ 已建立預約單號：${esc(ticket.handoff_ticket_id)}</strong><p class="subtext" style="margin-top:4px;color:#065f46;">將由華南企金／外匯專員人工聯繫核對（未自動動撥、未自動換匯）。</p></div>`
         : "") +
       (isAudit
-        ? `<div class="audit-panel"><h4>🛡️ 最小必要授權摘要封包預覽 (JSON · SHA-256: ${esc(pkg.sha256_digest.slice(0, 24))}...)</h4><pre class="json-preview">${esc(JSON.stringify(pkg, null, 2))}</pre></div>`
+        ? `<div class="audit-panel"><h4>最小授權摘要封包 (SHA-256: ${esc(pkg.sha256_digest.slice(0, 20))}...)</h4><pre class="json-preview">${esc(JSON.stringify(pkg, null, 2))}</pre></div>`
         : "");
 
     $("cashflowBankCard")
       .querySelectorAll(".bank-opt-chk")
       .forEach((chk) => {
         chk.addEventListener("change", () => {
-          state.selectedBankOptions = Array.from($("cashflowBankCard").querySelectorAll(".bank-opt-chk:checked")).map(
-            (el) => el.value
-          );
+          state.selectedBankOptions = Array.from($("cashflowBankCard").querySelectorAll(".bank-opt-chk:checked")).map((el) => el.value);
         });
       });
 
-    $("btnDownloadFxPkg").addEventListener("click", () => {
-      downloadJson("HuaNan-BizGuard-Minimal-RM-Handoff.json", pkg);
-    });
+    const dlBtn = $("btnDownloadFxPkg");
+    if (dlBtn) dlBtn.addEventListener("click", () => downloadJson("HuaNan-Minimal-RM-Handoff.json", pkg));
 
     $("btnSubmitRmHandoff").addEventListener("click", async () => {
       const res = await postJson("./api/bank/handoff", {
@@ -693,9 +650,9 @@
       state.useCloudAi = $("useCloudAiToggle").checked;
     });
 
-    document.querySelectorAll(".wf-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const tab = card.getAttribute("data-tab");
+    document.querySelectorAll(".nav-tab").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        const tab = tabBtn.getAttribute("data-tab");
         state.activeTab = tab;
         $("tabPayee").classList.toggle("active", tab === "payee");
         $("tabCashflow").classList.toggle("active", tab === "cashflow");
@@ -704,7 +661,6 @@
       });
     });
 
-    // Custom Payee Modal
     $("openCustomPayeeBtn").addEventListener("click", () => $("customPayeeModal").classList.remove("hidden"));
     $("closeCustomPayeeBtn").addEventListener("click", () => $("customPayeeModal").classList.add("hidden"));
 
@@ -722,7 +678,7 @@
     $("runCustomPayeeBtn").addEventListener("click", async () => {
       const btn = $("runCustomPayeeBtn");
       btn.disabled = true;
-      btn.textContent = "解析與計算中...";
+      btn.textContent = "比對中...";
       try {
         const customId = "S1-CUSTOM-" + (state.payeeItems.filter((x) => x.case.id.startsWith("S1-CUSTOM")).length + 1);
         const res = await postJson("./api/payee/evaluate", {
@@ -744,20 +700,20 @@
         updateHeaderAndTabs();
       } finally {
         btn.disabled = false;
-        btn.textContent = "立即執行 AI 解析＋風控閘門";
+        btn.textContent = "開始比對把關";
       }
     });
 
-    // Custom Export Modal
     $("closeCustomExportBtn").addEventListener("click", () => $("customExportModal").classList.add("hidden"));
     $("fillPartialPayBtn").addEventListener("click", () => {
       $("custExportBody").value =
         "買方採購來信：『12萬美元訂單我們已經先付訂金 70,000 美元了，剩餘 50,000 美元因為報關補件延至第 4 週入帳。』";
     });
+
     $("runCustomExportBtn").addEventListener("click", async () => {
       const btn = $("runCustomExportBtn");
       btn.disabled = true;
-      btn.textContent = "AI 擷取中...";
+      btn.textContent = "計算中...";
       try {
         const bodyTxt = $("custExportBody").value;
         const res = await postJson("./api/cashflow/extract", {
@@ -775,17 +731,16 @@
           orig_week: 2,
           email_snippet: bodyTxt,
           ai_meta: res.ai_extraction,
-          confirmed: false,
+          confirmed: true,
         };
         $("customExportModal").classList.add("hidden");
         await recalcCashflow();
       } finally {
         btn.disabled = false;
-        btn.textContent = "AI 擷取欄位並帶入核對";
+        btn.textContent = "擷取金額並重算";
       }
     });
 
-    // FX Slider
     $("fxSlider").addEventListener("input", () => {
       state.fxRate = Number($("fxSlider").value);
       $("fxDisplay").textContent = state.fxRate.toFixed(1);
@@ -801,7 +756,7 @@
       const resp = await fetch("./api/bootstrap");
       const contentType = resp.headers.get("content-type") || "";
       if (!resp.ok || !contentType.includes("application/json")) {
-        throw new Error("Static host detected");
+        throw new Error("Static host");
       }
       data = await resp.json();
     } catch (_err) {

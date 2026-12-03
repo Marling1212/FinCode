@@ -3,181 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>華南金企小幫手｜中小企業白話財務與防誤匯副駕駛</title>
+  <title>華南企金管家｜付款把關與現金流副駕駛</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand-group">
-        <div class="brand-logo" aria-hidden="true">HN</div>
-        <div>
-          <div class="brand-title-row">
-            <h1>華南金企小幫手｜白話財務與防誤匯副駕駛</h1>
-            <span class="tag-team">Fincode_43 · 方案 B</span>
-          </div>
-          <p class="brand-subtitle" id="companyBanner">載入企業模擬資料中...</p>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">華</div>
+        <div class="brand-text">
+          <h1>華南企金管家</h1>
+          <p id="companyBanner">山海食品外銷 · 載入中...</p>
         </div>
       </div>
 
-      <div class="topbar-controls">
-        <div class="ai-pill" id="aiStatusPill" title="AI 擷取引擎與速率限制狀態">
-          <span class="dot"></span>
-          <span id="aiStatusText">引擎檢查中...</span>
-        </div>
-
-        <div class="lens-toggle" role="group" aria-label="視角切換">
-          <button type="button" class="lens-btn active" data-lens="boss" id="btnLensBoss">
-            <span class="lens-icon">🧑‍💼</span> 白話老闆模式
-          </button>
-          <button type="button" class="lens-btn" data-lens="audit" id="btnLensAudit">
-            <span class="lens-icon">🛡️</span> 銀行／稽核留證模式
-          </button>
-        </div>
+      <div class="lens-switch" role="group" aria-label="檢視模式">
+        <button type="button" class="lens-btn active" id="btnLensBoss">老闆看重點</button>
+        <button type="button" class="lens-btn" id="btnLensAudit">稽核留證</button>
       </div>
     </div>
   </header>
 
-  <main class="container">
-    <!-- Synthetic Data & Compliance Strip -->
-    <div class="notice-strip">
-      <span>🧪 <strong>100% 合成模擬資料</strong>（所有公司、統編、帳號、電話、金額均為虛構）</span>
-      <span class="sep">|</span>
-      <span>🔒 <strong>AI 僅讀信與翻譯白話</strong>，金額、缺口、放行規則全由確定性程式引擎控管</span>
-      <span class="sep">|</span>
-      <label class="cloud-switch">
-        <input type="checkbox" id="useCloudAiToggle" />
-        <span>優先使用 Amazon Bedrock（&lt; 1 RPS，無金鑰自動無縫切換本機備援）</span>
-      </label>
+  <nav class="main-nav" aria-label="功能切換">
+    <div class="main-nav-inner">
+      <button type="button" class="nav-tab active" id="tabPayee" data-tab="payee">
+        <span class="nav-tab-title">💳 付款防呆把關</span>
+        <span class="nav-pill pill-red" id="tabPayeeBadge">待處理</span>
+      </button>
+      <button type="button" class="nav-tab" id="tabCashflow" data-tab="cashflow">
+        <span class="nav-tab-title">💰 30天發薪現金流</span>
+        <span class="nav-pill pill-red" id="tabCashflowBadge">有缺口</span>
+      </button>
     </div>
+  </nav>
 
-    <!-- Today's Two Urgent Scenarios Switcher -->
-    <section class="workflow-tabs" aria-label="兩大核心工作流">
-      <button type="button" class="wf-card active" data-tab="payee" id="tabPayee">
-        <div class="wf-card-top">
-          <span class="wf-badge">場景一 · 防誤匯閘門（升級版 D-T1）</span>
-          <span class="pill-status pill-red" id="tabPayeeBadge">1 筆攔截中</span>
-        </div>
-        <h2>「這封改帳號的信是真的嗎？」</h2>
-        <p class="wf-desc" id="tabPayeeDesc">正常匯款 0 干擾秒過；一偵測換帳號，強制鎖定打舊電話＋主管雙簽留證。</p>
-      </button>
-
-      <button type="button" class="wf-card" data-tab="cashflow" id="tabCashflow">
-        <div class="wf-card-top">
-          <span class="wf-badge">場景二 · 缺口重算與銀行調度（升級版 D-B2）</span>
-          <span class="pill-status pill-red" id="tabCashflowBadge">12/20 缺口 150 萬</span>
-        </div>
-        <h2>「客戶延後付錢，下個月發得出薪水嗎？」</h2>
-        <p class="wf-desc" id="tabCashflowDesc">自動扣除已收訂金防重算，秒看哪天帳上見底，並產出最小授權摘要接軌華南 RM。</p>
-      </button>
-    </section>
-
-    <!-- ================= SCENARIO 1: PAYEE CHANGE GATE ================= -->
+  <main class="container">
+    <!-- ================= TAB 1: PAYEE PAYMENT GATE ================= -->
     <section id="panelPayee" class="panel active">
-      <div class="split-layout">
-        <aside class="sidebar card">
-          <div class="sidebar-header">
-            <h3>一鍵測試劇本（5 組）</h3>
-            <button type="button" class="btn btn-outline btn-sm" id="openCustomPayeeBtn">＋ 自訂貼信測試</button>
+      <div class="payee-layout">
+        <aside class="payee-queue">
+          <div class="queue-header">
+            <h2>待付款項目</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="openCustomPayeeBtn">＋ 新增檢核</button>
           </div>
           <div class="case-list" id="payeeCaseList"></div>
-          <div class="sidebar-tip">
-            <strong>💡 一秒看懂分級原則：</strong>
-            <ul>
-              <li><span class="dot-green">●</span> 帳號沒變 → <strong>零干擾直接過</strong></li>
-              <li><span class="dot-yellow">●</span> 合法換帳 → <strong>打舊電話＋雙簽才過</strong></li>
-              <li><span class="dot-red">●</span> 網域怪／附新手機 → <strong>立即攔截</strong></li>
-            </ul>
-          </div>
         </aside>
 
-        <div class="workspace" id="payeeDetailPane">
+        <div class="payee-detail stack" id="payeeDetailPane">
           <!-- Rendered dynamically -->
         </div>
       </div>
     </section>
 
-    <!-- ================= SCENARIO 2: EXPORT DELAY & CASHFLOW ================= -->
-    <section id="panelCashflow" class="panel">
-      <div class="card scenario-bar">
-        <div class="scenario-bar-left">
-          <span class="bar-label">選擇測試情境：</span>
+    <!-- ================= TAB 2: 30-DAY CASHFLOW & BANK RM ================= -->
+    <section id="panelCashflow" class="panel stack">
+      <div id="cashflowHeroPane"></div>
+
+      <div class="cashflow-toolbar card">
+        <div class="toolbar-group">
+          <span class="toolbar-label">收款情況模擬：</span>
           <div class="pill-group" id="cashflowScenarioPills"></div>
         </div>
-        <div class="fx-control">
-          <label for="fxSlider">模擬匯率 USD/TWD：<strong id="fxDisplay">32.0</strong></label>
+        <div class="fx-box">
+          <label for="fxSlider">美元匯率：<strong id="fxDisplay">32.0</strong></label>
           <input type="range" id="fxSlider" min="29.5" max="33.5" step="0.1" value="32.0" />
         </div>
       </div>
 
-      <div id="cashflowHeroPane"></div>
-
-      <div class="grid-2-uneven">
-        <!-- Left: AI Read Email & 1-Click Field Verification -->
-        <div class="card stack" id="cashflowOrderCard"></div>
-
-        <!-- Right: Deterministic 30-Day Cashflow Chart & Plain Table -->
+      <div class="cashflow-grid">
         <div class="card stack" id="cashflowChartCard"></div>
+        <div class="card stack" id="cashflowOrderCard"></div>
       </div>
 
-      <!-- HuaNan Bank Handoff & Minimal Disclosure Card -->
       <div class="card stack" id="cashflowBankCard"></div>
     </section>
   </main>
 
-  <!-- Custom Payee Email Modal -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span id="aiStatusText">本機確定性引擎就緒</span>
+      <span class="footer-sep">·</span>
+      <label class="footer-toggle">
+        <input type="checkbox" id="useCloudAiToggle" />
+        <span>優先使用 Amazon Bedrock 讀信（無金鑰自動本機運作）</span>
+      </label>
+      <span class="footer-sep">·</span>
+      <span>本系統為金融科技模擬環境（100% 合成資料，非真實交易）</span>
+    </div>
+  </footer>
+
+  <!-- Modal: Add / Check New Payment Email -->
   <div class="modal-backdrop hidden" id="customPayeeModal" role="dialog" aria-modal="true" aria-labelledby="customPayeeTitle">
     <div class="modal">
       <div class="modal-head">
-        <h3 id="customPayeeTitle">自由輸入測試｜供應商請款／換帳來信</h3>
-        <button type="button" class="btn-icon" id="closeCustomPayeeBtn" aria-label="關閉">✕</button>
+        <h3 id="customPayeeTitle">新增一筆付款檢核</h3>
+        <button type="button" class="btn-close" id="closeCustomPayeeBtn" aria-label="關閉">✕</button>
       </div>
-      <p class="subtext">貼上任何模擬來信內容，測試「AI 擷取 + 確定性防誤匯狀態機」（支援 Prompt Injection 免疫測試）。</p>
+      <p class="modal-sub">貼上供應商寄來的請款或改帳號信件，系統會自動比對舊通訊錄並鎖定風險。</p>
       <div class="form-grid">
         <label>供應商名稱
           <input type="text" id="custSupplier" value="永盛冷鏈肉品批發行（模擬）" />
         </label>
-        <label>付款金額 (TWD)
+        <label>付款金額（新台幣）
           <input type="number" id="custAmount" value="580000" />
         </label>
-        <label>舊主檔可信帳號
+        <label>原本通訊錄帳號
           <input type="text" id="custOldAcct" value="008-118800223344" />
         </label>
-        <label>舊主檔可信電話 &amp; 窗口
+        <label>原本通訊錄電話
           <input type="text" id="custOldPhone" value="02-5555-0188" />
         </label>
-        <label>舊主檔可信信箱
+        <label>原本通訊錄 Email
           <input type="text" id="custOldEmail" value="ar@yungsheng-food.example" />
         </label>
-        <label>本次來信寄件者 Email
+        <label>這封信的寄件者 Email
           <input type="text" id="custSenderEmail" value="ar@yungsheng-f00d.example" />
         </label>
       </div>
-      <label class="full-label">來信內文（標記為外部未驗證輸入 UNTRUSTED_EXTERNAL_INPUT）
+      <label class="full-field">來信內容
         <textarea id="custRawBody" rows="4">急件！本公司原本華南帳戶今天無法收款，請改匯至 822-998811223344。有問題請打新手機 0900-888-777，免再打舊電話！</textarea>
       </label>
       <div class="modal-actions">
-        <button type="button" class="btn btn-outline" id="fillSafeExampleBtn">帶入正常無異動範例</button>
-        <button type="button" class="btn btn-outline" id="fillInjectionBtn">帶入 Prompt Injection 攻擊</button>
-        <button type="button" class="btn btn-primary" id="runCustomPayeeBtn">立即執行 AI 解析＋風控閘門</button>
+        <button type="button" class="btn btn-outline btn-sm" id="fillSafeExampleBtn">帶入正常請款範例</button>
+        <button type="button" class="btn btn-outline btn-sm" id="fillInjectionBtn">帶入惡意繞過範例</button>
+        <button type="button" class="btn btn-primary" id="runCustomPayeeBtn">開始比對把關</button>
       </div>
     </div>
   </div>
 
-  <!-- Custom Export Email Modal -->
+  <!-- Modal: Edit / Parse Export Delay Email -->
   <div class="modal-backdrop hidden" id="customExportModal" role="dialog" aria-modal="true" aria-labelledby="customExportTitle">
     <div class="modal">
       <div class="modal-head">
-        <h3 id="customExportTitle">自由輸入測試｜國外買家收款改期來信</h3>
-        <button type="button" class="btn-icon" id="closeCustomExportBtn" aria-label="關閉">✕</button>
+        <h3 id="customExportTitle">匯入國外客戶改期通知</h3>
+        <button type="button" class="btn-close" id="closeCustomExportBtn" aria-label="關閉">✕</button>
       </div>
-      <p class="subtext">修改客戶來信或貼入新內容，AI 會先抓出金額／已付訂金／新入帳週別，再交給您一鍵核對並重算 30 天現金流。</p>
-      <label class="full-label">國外買家來信內文（訂單 EXP-2026-301）
+      <p class="modal-sub">貼上客戶來信後，系統會先抓出已付訂金、尾款與新入帳週別，再由您核對重算現金流。</p>
+      <label class="full-field">客戶來信內容（訂單 EXP-2026-301）
         <textarea id="custExportBody" rows="4">買方採購來信：『因船期延誤，總額 120,000 美元訂單我們之前已先付訂金 40,000，剩下 80,000 美元延至第 4 週入帳。』</textarea>
       </label>
       <div class="modal-actions">
-        <button type="button" class="btn btn-outline" id="fillPartialPayBtn">帶入「先付 7 萬、剩 5 萬延到 W4」</button>
-        <button type="button" class="btn btn-primary" id="runCustomExportBtn">AI 擷取欄位並帶入核對</button>
+        <button type="button" class="btn btn-outline btn-sm" id="fillPartialPayBtn">帶入「先付 7 萬、剩 5 萬延後」</button>
+        <button type="button" class="btn btn-primary" id="runCustomExportBtn">擷取金額並重算</button>
       </div>
     </div>
   </div>
