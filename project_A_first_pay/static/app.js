@@ -1,34 +1,23 @@
 (function () {
   "use strict";
 
+  const fb = window.FirstPayFallback;
+  const fmtNtd = (n) => `NT$${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
+
   const state = {
     view: "customer", // 'customer' | 'rm'
-    step: "student", // 'student' | 'first_pay' | 'authorize'
-    stages: null,
+    tab: "home", // 'home' | 'authorize' | 'companion'
+    homeMode: "student", // 'student' | 'first_pay'
+    studentSpentCats: null, // { eat, wear, future } when user logs quick expenses
+    studentSnapshot: null,
+    firstPaySnapshot: null,
+    dcaAmount: 5000,
     memories: [],
     authorizationFields: [],
     selectedFieldIds: new Set(),
-    handoff: null,
     dcaRisk: null,
+    handoff: null,
   };
-
-  const fmtNtd = (n) => `NT$${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
-
-  async function apiGet(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
-  }
-
-  async function apiPost(url, body) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
-  }
 
   function setView(viewName) {
     state.view = viewName;
@@ -36,32 +25,42 @@
     document.getElementById("rm-view").classList.toggle("hidden", viewName !== "rm");
     document.getElementById("btn-view-customer").classList.toggle("active", viewName === "customer");
     document.getElementById("btn-view-rm").classList.toggle("active", viewName === "rm");
-    updateStepperUI();
   }
 
-  function setCustomerStep(stepName) {
-    state.step = stepName;
+  function setTab(tabName) {
+    state.tab = tabName;
     setView("customer");
-    document.getElementById("panel-student").classList.toggle("hidden", stepName !== "student");
-    document.getElementById("panel-firstpay").classList.toggle("hidden", stepName !== "first_pay");
-    document.getElementById("panel-authorize").classList.toggle("hidden", stepName !== "authorize");
-    updateStepperUI();
-  }
+    document.getElementById("panel-home").classList.toggle("hidden", tabName !== "home");
+    document.getElementById("panel-authorize").classList.toggle("hidden", tabName !== "authorize");
+    document.getElementById("panel-companion").classList.toggle("hidden", tabName !== "companion");
 
-  function updateStepperUI() {
-    const activeKey = state.view === "rm" ? "rm" : state.step;
     document.querySelectorAll(".step-pill").forEach((btn) => {
-      const s = btn.dataset.step;
+      const t = btn.dataset.tab;
       btn.classList.remove("active", "active-accent");
-      if (s === activeKey) {
-        btn.classList.add(s === "authorize" || s === "rm" ? "active-accent" : "active");
+      if (t === tabName) {
+        btn.classList.add(t === "authorize" ? "active-accent" : "active");
       }
     });
+
+    if (tabName === "authorize") {
+      renderDcaStress();
+      renderAuthFields();
+    } else if (tabName === "companion") {
+      refreshCompanionFromInputs();
+    }
   }
 
-  function renderStudent(snap) {
-    const sv = snap.student_view;
+  function setHomeMode(mode) {
+    state.homeMode = mode;
+    document.getElementById("home-student").classList.toggle("hidden", mode !== "student");
+    document.getElementById("home-firstpay").classList.toggle("hidden", mode !== "first_pay");
+    document.getElementById("btn-mode-student").classList.toggle("active", mode === "student");
+    document.getElementById("btn-mode-firstpay").classList.toggle("active", mode === "first_pay");
+  }
+
+  function renderStudent(sv) {
     if (!sv) return;
+    state.studentSnapshot = sv;
 
     document.getElementById("student-remaining").textContent = fmtNtd(sv.remaining_budget);
     document.getElementById("student-days-meta").textContent = `距離下次入帳 ${sv.days_until_next_income} 天`;
@@ -71,8 +70,7 @@
     chip.textContent = sv.alert_label;
     chip.className = "alert-chip " + sv.alert_level.toLowerCase();
 
-    const catWrap = document.getElementById("student-categories");
-    catWrap.innerHTML = sv.categories
+    document.getElementById("student-categories").innerHTML = sv.categories
       .map((c) => {
         const fillClass = c.used_pct >= 90 ? "danger" : c.used_pct >= 75 ? "warn" : "";
         return `
@@ -94,7 +92,17 @@
       .join("");
   }
 
+  function refreshStudentFromInputs() {
+    const allowance = Number(document.getElementById("input-allowance").value) || 12000;
+    const spent = Number(document.getElementById("input-spent").value) || 0;
+    const days = Number(document.getElementById("input-days").value) || 16;
+    const sv = fb.computeStudent(allowance, spent, days, state.studentSpentCats);
+    renderStudent(sv);
+  }
+
   function renderFirstPay(snap) {
+    if (!snap) return;
+    state.firstPaySnapshot = snap;
     const p = snap.profile;
     const b = snap.buckets;
     const cf = b.cashflow;
@@ -108,7 +116,7 @@
     document.getElementById("fp-safety-pct").textContent = `${safety.completion_pct}%`;
     document.getElementById("fp-safety-detail").textContent =
       `已備妥 ${fmtNtd(safety.allocated)} / 目標 ${fmtNtd(safety.target)}`;
-    document.getElementById("fp-dca-amount").textContent = fmtNtd(p.recommended_dca_monthly || 5000);
+    document.getElementById("fp-dca-amount").textContent = fmtNtd(p.recommended_dca_monthly);
 
     document.getElementById("fp-comparison-body").innerHTML = (snap.comparison || [])
       .map(
@@ -158,6 +166,49 @@
         `
       )
       .join("");
+
+    syncAuthFieldValues();
+  }
+
+  function refreshFirstPayFromInputs() {
+    const income = Number(document.getElementById("fp-input-income").value) || 0;
+    const fixed = Number(document.getElementById("fp-input-fixed").value) || 0;
+    const flex = Number(document.getElementById("fp-input-flex").value) || 0;
+    const savings = Number(document.getElementById("fp-input-savings").value) || 0;
+
+    const snap = fb.computeFirstPay({
+      monthly_income: income,
+      monthly_fixed_expense: fixed,
+      monthly_flex_living: flex,
+      current_savings: savings,
+      near_term_goal: 20000,
+    });
+    renderFirstPay(snap);
+  }
+
+  function syncAuthFieldValues() {
+    if (!state.firstPaySnapshot) return;
+    const snap = state.firstPaySnapshot;
+    const safety = snap.buckets.buckets.safety;
+    const map = {
+      income_band: `${fmtNtd(snap.profile.monthly_income)}（實領月薪）`,
+      safety_status:
+        safety.gap === 0
+          ? `已備妥 3 個月保命錢（${fmtNtd(safety.allocated)}）`
+          : `保命錢達成 ${safety.completion_pct}%（尚差 ${fmtNtd(safety.gap)}）`,
+      dca_budget: `${fmtNtd(state.dcaAmount)} / 月`,
+    };
+    state.authorizationFields.forEach((f) => {
+      if (map[f.id]) f.value = map[f.id];
+    });
+  }
+
+  function renderDcaStress() {
+    if (!state.firstPaySnapshot) return;
+    const res = fb.computeDcaStressCheck(state.firstPaySnapshot, state.dcaAmount);
+    const banner = document.getElementById("dca-stress-banner");
+    banner.textContent = res.message;
+    banner.className = "dca-stress-banner " + res.status.toLowerCase();
   }
 
   function renderRiskExplanation(risk) {
@@ -194,6 +245,7 @@
                   ? `<button class="btn btn-ghost btn-sm" data-mem-confirm="${m.id}" type="button">確認</button>`
                   : ""
               }
+              <button class="btn btn-ghost btn-sm" data-mem-edit="${m.id}" type="button">修改</button>
               <button class="btn btn-ghost btn-sm" data-mem-del="${m.id}" type="button">刪除</button>
             </div>
           </div>
@@ -203,11 +255,23 @@
 
     wrap.querySelectorAll("[data-mem-confirm]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const id = btn.dataset.memConfirm;
-        const item = state.memories.find((x) => x.id === id);
+        const item = state.memories.find((x) => x.id === btn.dataset.memConfirm);
         if (item) {
           item.status = "confirmed";
-          item.tag = "本人確認・對話";
+          item.tag = item.is_private_only ? "個人端私人記憶（永不傳給銀行）" : "本人確認・對話";
+          renderMemories();
+        }
+      });
+    });
+
+    wrap.querySelectorAll("[data-mem-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = state.memories.find((x) => x.id === btn.dataset.memEdit);
+        if (!item) return;
+        const nextText = window.prompt("修改這筆個人記憶：", item.label);
+        if (nextText && nextText.trim()) {
+          item.label = nextText.trim();
+          item.status = "confirmed";
           renderMemories();
         }
       });
@@ -215,14 +279,14 @@
 
     wrap.querySelectorAll("[data-mem-del]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const id = btn.dataset.memDel;
-        state.memories = state.memories.filter((x) => x.id !== id);
+        state.memories = state.memories.filter((x) => x.id !== btn.dataset.memDel);
         renderMemories();
       });
     });
   }
 
   function renderAuthFields() {
+    syncAuthFieldValues();
     const wrap = document.getElementById("auth-fields-list");
     const total = state.authorizationFields.length;
     const count = state.selectedFieldIds.size;
@@ -255,19 +319,56 @@
     });
   }
 
+  function buildHandoffPayload() {
+    syncAuthFieldValues();
+    const authorizedItems = state.authorizationFields.filter((f) => state.selectedFieldIds.has(f.id));
+    const withheldLabels = state.authorizationFields
+      .filter((f) => !state.selectedFieldIds.has(f.id))
+      .map((f) => f.label);
+
+    const questions = [];
+    if (state.selectedFieldIds.has("safety_status")) {
+      questions.push("確認客戶 3 個月保命錢水位與是否保留急用彈性，再討論正式扣款日。");
+    }
+    if (state.selectedFieldIds.has("near_goal")) {
+      questions.push("與客戶確認半年內租屋押金等短期用錢需求，確保不會被誤投入波動商品。");
+    }
+    if (state.selectedFieldIds.has("risk_understood")) {
+      questions.push("客戶已先閱讀白話波動與費用概念，可直接進入華南正式 KYC 與商品適合度評估。");
+    }
+    if (questions.length === 0) {
+      questions.push("客戶僅授權少量資訊，請依華南正式流程重新訪談需求與 KYC。");
+    }
+
+    return {
+      authorized_items: authorizedItems,
+      withheld_labels: withheldLabels,
+      private_memories_hidden_count: state.memories.filter((m) => m.is_private_only).length,
+      rm_brief: {
+        customer_alias: "林宇翔（首次薪轉潛力戶・合成資料）",
+        north_star_tag: "首次薪轉轉換漏斗（First Pay）",
+        summary_line: `客戶已授權 ${authorizedItems.length} 項需求欄位（未授權 ${withheldLabels.length} 項）。`,
+        suggested_questions: questions,
+        compliance_boundary: "個人 Agent 僅轉交客戶授權摘要；正式商品推薦與適合度評估由華南銀行理專依法執行。",
+      },
+    };
+  }
+
   function renderRMView(handoff) {
-    if (!handoff) return;
-    const brief = handoff.rm_brief;
+    const payload = handoff || buildHandoffPayload();
+    state.handoff = payload;
+    const brief = payload.rm_brief;
+
     document.getElementById("rm-customer-alias").textContent = brief.customer_alias;
     document.getElementById("rm-summary-line").textContent = brief.summary_line;
     document.getElementById("rm-north-star-tag").textContent = brief.north_star_tag;
     document.getElementById("rm-compliance-boundary").textContent = brief.compliance_boundary;
 
     const itemsWrap = document.getElementById("rm-authorized-items");
-    if (handoff.authorized_items.length === 0) {
+    if (payload.authorized_items.length === 0) {
       itemsWrap.innerHTML = `<p class="muted">客戶目前未授權任何欄位。</p>`;
     } else {
-      itemsWrap.innerHTML = handoff.authorized_items
+      itemsWrap.innerHTML = payload.authorized_items
         .map(
           (item) => `
             <div class="rm-item-card">
@@ -285,125 +386,219 @@
       .join("");
 
     document.getElementById("rm-withheld-list").textContent =
-      handoff.withheld_labels.length > 0
-        ? handoff.withheld_labels.join("、") + `（另有 ${handoff.private_memories_hidden_count} 項個人端私人記憶未傳送）`
-        : `無未授權欄位（另有 ${handoff.private_memories_hidden_count} 項個人端私人記憶未傳送）`;
+      payload.withheld_labels.length > 0
+        ? payload.withheld_labels.join("、") + `（另有 ${payload.private_memories_hidden_count} 項個人端私人記憶未傳送）`
+        : `無未授權欄位（另有 ${payload.private_memories_hidden_count} 項個人端私人記憶未傳送）`;
   }
 
-  async function refreshStudentFromInputs() {
-    const allowance = Number(document.getElementById("input-allowance").value) || 12000;
-    const spent = Number(document.getElementById("input-spent").value) || 0;
-    const days = Number(document.getElementById("input-days").value) || 16;
+  function refreshCompanionFromInputs() {
+    if (!state.firstPaySnapshot) return;
+    const oneTime = Number(document.getElementById("ev-one-time").value) || 0;
+    const fixedDelta = Number(document.getElementById("ev-fixed-delta").value) || 0;
+    const incomeDelta = Number(document.getElementById("ev-income-delta").value) || 0;
 
-    try {
-      const res = await apiPost("/api/firstpay/stage", {
-        stage_id: "student",
-        overrides: {
-          monthly_allowance: allowance,
-          spent_so_far: spent,
-          days_until_next_income: days,
-        },
-      });
-      renderStudent(res);
-    } catch (_err) {
-      const sv = window.FirstPayFallback.computeStudent(allowance, spent, days);
-      renderStudent({ student_view: sv });
-    }
-  }
+    const impact = fb.computeLifeEventImpact(state.firstPaySnapshot, state.dcaAmount, {
+      one_time_cost: oneTime,
+      extra_monthly_fixed: fixedDelta,
+      income_delta: incomeDelta,
+    });
 
-  async function submitAuthorizationAndOpenRM() {
-    const selected = Array.from(state.selectedFieldIds);
-    try {
-      const res = await apiPost("/api/firstpay/authorize", {
-        selected_fields: selected,
-        memories: state.memories,
-      });
-      state.handoff = res;
-    } catch (_err) {
-      const authorizedItems = state.authorizationFields.filter((f) => state.selectedFieldIds.has(f.id));
-      const withheldLabels = state.authorizationFields
-        .filter((f) => !state.selectedFieldIds.has(f.id))
-        .map((f) => f.label);
-      state.handoff = {
-        authorized_items: authorizedItems,
-        withheld_labels: withheldLabels,
-        private_memories_hidden_count: state.memories.filter((m) => m.is_private_only).length,
-        rm_brief: {
-          customer_alias: "林宇翔（首次薪轉潛力戶・合成模擬）",
-          north_star_tag: "首次薪轉轉換漏斗（First Pay）",
-          summary_line: `客戶已授權 ${authorizedItems.length} 項需求欄位（未授權 ${withheldLabels.length} 項）。`,
-          suggested_questions: ["依華南正式 KYC 流程確認每月扣款日與費用結構。"],
-          compliance_boundary: "Agent 僅轉交授權摘要；正式商品建議由華南理專依法執行。",
-        },
-      };
-    }
-    renderRMView(state.handoff);
-    setView("rm");
+    document.getElementById("comp-new-saved").textContent = fmtNtd(impact.new_monthly_saved);
+    document.getElementById("comp-safety-pct").textContent = `${impact.new_safety_pct}%`;
+    document.getElementById("comp-buffer").textContent = fmtNtd(impact.buffer_after_dca);
+    document.getElementById("comp-advice-title").textContent = impact.action_title;
+    document.getElementById("comp-advice-body").textContent = impact.action_advice;
   }
 
   function bindEvents() {
+    // Top view switcher
     document.getElementById("btn-view-customer").addEventListener("click", () => setView("customer"));
     document.getElementById("btn-view-rm").addEventListener("click", () => {
-      renderRMView(state.handoff);
+      renderRMView(buildHandoffPayload());
       setView("rm");
     });
 
+    // Main feature tabs
     document.querySelectorAll(".step-pill").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const s = btn.dataset.step;
-        if (s === "rm") {
-          renderRMView(state.handoff);
-          setView("rm");
-        } else {
-          setCustomerStep(s);
+      btn.addEventListener("click", () => setTab(btn.dataset.tab));
+    });
+
+    // Home mode pills
+    document.getElementById("btn-mode-student").addEventListener("click", () => setHomeMode("student"));
+    document.getElementById("btn-mode-firstpay").addEventListener("click", () => setHomeMode("first_pay"));
+    document.getElementById("btn-switch-to-firstpay").addEventListener("click", () => setHomeMode("first_pay"));
+    document.getElementById("btn-switch-to-student").addEventListener("click", () => setHomeMode("student"));
+
+    // Quick intent chips
+    document.querySelectorAll(".intent-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const intent = chip.dataset.intent;
+        if (intent === "student") {
+          setTab("home");
+          setHomeMode("student");
+        } else if (intent === "first_pay") {
+          setTab("home");
+          setHomeMode("first_pay");
+        } else if (intent === "authorize") {
+          setTab("authorize");
         }
       });
     });
 
-    ["input-allowance", "input-spent", "input-days"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", refreshStudentFromInputs);
+    // Free-text intent bar
+    document.getElementById("intent-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = document.getElementById("intent-text-input").value;
+      const parsed = fb.parseNaturalIntent(text);
+      if (parsed.intent === "first_pay") {
+        document.getElementById("fp-input-income").value = parsed.income;
+        document.getElementById("fp-input-fixed").value = parsed.fixed;
+        refreshFirstPayFromInputs();
+        setTab("home");
+        setHomeMode("first_pay");
+      } else if (parsed.intent === "authorize") {
+        setTab("authorize");
+      } else if (parsed.intent === "companion") {
+        setTab("companion");
+      } else {
+        document.getElementById("input-allowance").value = parsed.allowance;
+        state.studentSpentCats = null;
+        refreshStudentFromInputs();
+        setTab("home");
+        setHomeMode("student");
+      }
     });
 
-    document.getElementById("btn-trigger-firstpay").addEventListener("click", () => {
-      setCustomerStep("first_pay");
+    // Student inputs & quick expense
+    ["input-allowance", "input-spent", "input-days"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => {
+        state.studentSpentCats = null;
+        refreshStudentFromInputs();
+      });
     });
-    document.getElementById("btn-back-student").addEventListener("click", () => {
-      setCustomerStep("student");
+
+    document.getElementById("quick-expense-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cat = document.getElementById("expense-cat").value;
+      const amt = Number(document.getElementById("expense-amount").value) || 0;
+      if (amt <= 0) return;
+
+      if (!state.studentSpentCats && state.studentSnapshot) {
+        const map = {};
+        state.studentSnapshot.categories.forEach((c) => {
+          map[c.id] = c.spent;
+        });
+        state.studentSpentCats = map;
+      }
+      state.studentSpentCats[cat] = (state.studentSpentCats[cat] || 0) + amt;
+
+      const spentInput = document.getElementById("input-spent");
+      spentInput.value = (Number(spentInput.value) || 0) + amt;
+      document.getElementById("expense-amount").value = "";
+      refreshStudentFromInputs();
     });
-    document.getElementById("btn-start-dca").addEventListener("click", () => {
-      setCustomerStep("authorize");
+
+    // First Pay inputs
+    ["fp-input-income", "fp-input-fixed", "fp-input-flex", "fp-input-savings"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", refreshFirstPayFromInputs);
     });
-    document.getElementById("btn-back-firstpay").addEventListener("click", () => {
-      setCustomerStep("first_pay");
+
+    // Navigation to Authorize tab & back
+    document.getElementById("btn-start-dca").addEventListener("click", () => setTab("authorize"));
+    document.getElementById("btn-back-home").addEventListener("click", () => setTab("home"));
+    document.getElementById("btn-companion-back").addEventListener("click", () => setTab("home"));
+    document.getElementById("btn-companion-to-auth").addEventListener("click", () => setTab("authorize"));
+
+    // DCA presets & custom input
+    document.querySelectorAll(".dca-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        state.dcaAmount = Number(pill.dataset.dca) || 5000;
+        document.getElementById("dca-custom-input").value = state.dcaAmount;
+        document.querySelectorAll(".dca-pill").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active");
+        renderDcaStress();
+        renderAuthFields();
+      });
     });
-    document.getElementById("btn-submit-auth").addEventListener("click", submitAuthorizationAndOpenRM);
-    document.getElementById("btn-rm-back-customer").addEventListener("click", () => {
-      setCustomerStep("authorize");
+
+    document.getElementById("dca-custom-input").addEventListener("input", (e) => {
+      state.dcaAmount = Math.max(0, Number(e.target.value) || 0);
+      document.querySelectorAll(".dca-pill").forEach((p) => {
+        p.classList.toggle("active", Number(p.dataset.dca) === state.dcaAmount);
+      });
+      renderDcaStress();
+      renderAuthFields();
+    });
+
+    // Add memory
+    document.getElementById("add-memory-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("new-memory-input");
+      const isPriv = document.getElementById("new-memory-private").checked;
+      const val = input.value.trim();
+      if (!val) return;
+      state.memories.push({
+        id: "mem-" + Date.now(),
+        tag: isPriv ? "個人端私人記憶（永不傳給銀行）" : "本人新增・目標",
+        label: val,
+        status: "confirmed",
+        is_private_only: isPriv,
+      });
+      input.value = "";
+      document.getElementById("new-memory-private").checked = false;
+      renderMemories();
+    });
+
+    // Submit authorization & open RM View
+    document.getElementById("btn-submit-auth").addEventListener("click", () => {
+      renderRMView(buildHandoffPayload());
+      setView("rm");
+    });
+    document.getElementById("btn-rm-back-customer").addEventListener("click", () => setTab("authorize"));
+
+    // Companion life events
+    const eventPresets = {
+      move: { oneTime: 24000, fixedDelta: 2000, incomeDelta: 0 },
+      rent_up: { oneTime: 0, fixedDelta: 4500, incomeDelta: 0 },
+      raise: { oneTime: 0, fixedDelta: 0, incomeDelta: 5000 },
+    };
+    document.querySelectorAll(".event-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".event-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        const p = eventPresets[chip.dataset.event];
+        if (p) {
+          document.getElementById("ev-one-time").value = p.oneTime;
+          document.getElementById("ev-fixed-delta").value = p.fixedDelta;
+          document.getElementById("ev-income-delta").value = p.incomeDelta;
+          refreshCompanionFromInputs();
+        }
+      });
+    });
+
+    ["ev-one-time", "ev-fixed-delta", "ev-income-delta"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", refreshCompanionFromInputs);
     });
   }
 
-  async function init() {
-    bindEvents();
-    try {
-      const boot = await apiGet("/api/firstpay/bootstrap");
-      state.stages = boot.stages;
-      state.memories = boot.memories || [];
-      state.authorizationFields = boot.authorization_fields || [];
-      state.selectedFieldIds = new Set(
-        state.authorizationFields.filter((f) => f.default_checked).map((f) => f.id)
-      );
-      state.handoff = boot.default_handoff;
-      state.dcaRisk = boot.dca_risk_explanation;
+  function init() {
+    const defaults = fb.getDefaultState();
+    state.memories = defaults.memories;
+    state.authorizationFields = defaults.authorizationFields;
+    state.selectedFieldIds = new Set(
+      state.authorizationFields.filter((f) => f.default_checked).map((f) => f.id)
+    );
+    state.dcaRisk = defaults.dcaRisk;
 
-      renderStudent(state.stages.student);
-      renderFirstPay(state.stages.first_pay);
-      renderRiskExplanation(state.dcaRisk);
-      renderMemories();
-      renderAuthFields();
-      renderRMView(state.handoff);
-    } catch (_err) {
-      renderStudent({ student_view: window.FirstPayFallback.computeStudent(12000, 5600, 16) });
-    }
+    bindEvents();
+    renderStudent(defaults.student);
+    renderFirstPay(defaults.firstPay);
+    renderRiskExplanation(state.dcaRisk);
+    renderMemories();
+    renderAuthFields();
+    renderDcaStress();
+    refreshCompanionFromInputs();
+    renderRMView(buildHandoffPayload());
   }
 
   init();

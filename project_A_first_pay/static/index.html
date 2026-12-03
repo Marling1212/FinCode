@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>華南 First Pay｜從第一筆生活費，到理專接續</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <title>華南 First Pay｜從第一筆生活費，到第一桶金</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
@@ -13,189 +13,279 @@
         <div class="brand-badge">華南 × 臺大 FinTech</div>
         <div>
           <h1 class="brand-title">First Pay<span class="dot">.</span></h1>
-          <p class="brand-sub">可獨立體驗，亦可無縫接入華南現有 App 的年輕人財務入口</p>
+          <p class="brand-sub">可獨立使用，亦可無縫接入華南行動銀行的年輕人財務入口</p>
         </div>
       </div>
 
       <div class="view-switcher" role="group" aria-label="視角切換">
-        <button id="btn-view-customer" class="switch-btn active" type="button">👤 客戶端</button>
+        <button id="btn-view-customer" class="switch-btn active" type="button">👤 個人端</button>
         <button id="btn-view-rm" class="switch-btn" type="button">🏦 理專端（RM View）</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- 3 分鐘 Demo 主線進度條 -->
-    <nav class="demo-stepper" aria-label="Demo 主線步驟">
-      <button class="step-pill active" data-step="student" type="button">
-        <span class="step-time">0:00–0:30</span>
-        <span class="step-name">1. 學生首頁</span>
+    <!-- 產品功能導覽列 -->
+    <nav class="demo-stepper" aria-label="主要功能">
+      <button class="step-pill active" data-tab="home" type="button">
+        <span class="step-time">首頁儀表板</span>
+        <span class="step-name">我的財務首頁</span>
       </button>
-      <span class="step-arrow">→</span>
-      <button class="step-pill" data-step="first_pay" type="button">
-        <span class="step-time">0:30–1:15</span>
-        <span class="step-name">2. 領第一份薪水</span>
+      <span class="step-arrow">›</span>
+      <button class="step-pill" data-tab="authorize" type="button">
+        <span class="step-time">試算與隱私控制</span>
+        <span class="step-name">定期定額與授權摘要</span>
       </button>
-      <span class="step-arrow">→</span>
-      <button class="step-pill" data-step="authorize" type="button">
-        <span class="step-time">1:15–2:15</span>
-        <span class="step-name">3. 授權摘要</span>
-      </button>
-      <span class="step-arrow">→</span>
-      <button class="step-pill" data-step="rm" type="button">
-        <span class="step-time">2:15–2:45</span>
-        <span class="step-name">4. 理專接續</span>
+      <span class="step-arrow">›</span>
+      <button class="step-pill" data-tab="companion" type="button">
+        <span class="step-time">買完之後繼續陪你</span>
+        <span class="step-name">生活變動重算</span>
       </button>
     </nav>
 
-    <!-- ==================== 客戶端視角 ==================== -->
+    <!-- ==================== 個人端視角 ==================== -->
     <section id="customer-view">
-      <!-- Stage 1: 學生首頁 -->
-      <div id="panel-student" class="stage-panel">
-        <div class="panel-header">
-          <div>
-            <span class="tag tag-navy" id="student-badge">大學生｜生活費</span>
-            <h2 id="student-title">這個月的生活費還夠嗎？</h2>
-            <p class="muted" id="student-subtitle">不用長問卷、不必先連銀行帳戶，先顧好距離下次入帳的每一天。</p>
+      <!-- Tab 1: 我的財務首頁 -->
+      <div id="panel-home" class="stage-panel">
+        <!-- 快速情境入口：不用長問卷，立刻生成適合的首頁 -->
+        <div class="intent-bar card">
+          <div class="intent-head">
+            <div>
+              <span class="tag tag-navy">免長問卷・免先綁帳戶</span>
+              <h2 class="intent-title">你現在最想先搞懂哪件事？</h2>
+            </div>
+            <div class="intent-mode-pills" role="group" aria-label="切換生活階段">
+              <button id="btn-mode-student" class="mode-pill active" type="button">🎓 學生｜生活費</button>
+              <button id="btn-mode-firstpay" class="mode-pill" type="button">💼 新鮮人｜第一份薪水</button>
+            </div>
           </div>
-          <div class="alert-chip safe" id="student-alert-chip">節奏穩健</div>
+
+          <div class="intent-quick-row">
+            <button class="intent-chip" data-intent="student" type="button">
+              <strong>A｜生活費還剩多少？</strong>
+              <span>看每日安心可花與月底警戒</span>
+            </button>
+            <button class="intent-chip" data-intent="first_pay" type="button">
+              <strong>B｜剛領薪水，怎麼分配？</strong>
+              <span>三鍋保命金與可定期定額空間</span>
+            </button>
+            <button class="intent-chip" data-intent="authorize" type="button">
+              <strong>C｜想了解定期定額與風險</strong>
+              <span>白話 3 件事、試算與理專授權</span>
+            </button>
+          </div>
+
+          <form id="intent-form" class="intent-input-row">
+            <input
+              id="intent-text-input"
+              type="text"
+              placeholder="也可以直接說，例如：「我剛畢業月薪 42000 房租 16000」或「生活費 12000」"
+              aria-label="描述你的財務問題"
+            />
+            <button class="btn btn-primary" type="submit">重組我的首頁</button>
+          </form>
         </div>
 
-        <div class="grid-2">
-          <!-- 左：生活費核心儀表板 -->
-          <div class="card hero-card">
-            <div class="kpi-row">
-              <div>
-                <div class="kpi-label">剩餘可用預算</div>
-                <div class="kpi-value" id="student-remaining">NT$6,400</div>
-                <div class="kpi-meta" id="student-days-meta">距離下次入帳 16 天</div>
-              </div>
-              <div class="daily-box">
-                <div class="kpi-label">每日安心可花</div>
-                <div class="daily-value" id="student-daily">NT$400</div>
-                <div class="kpi-meta">/ 天</div>
-              </div>
+        <!-- Sub-view A: 學生生活費首頁 -->
+        <div id="home-student">
+          <div class="panel-header">
+            <div>
+              <span class="tag tag-navy" id="student-badge">大學生｜生活費</span>
+              <h2 id="student-title">這個月的生活費還夠嗎？</h2>
+              <p class="muted" id="student-subtitle">先顧好距離下次入帳的每一天，不用逐筆對發票也能掌握節奏。</p>
             </div>
-
-            <div class="divider"></div>
-
-            <div class="controls-inline">
-              <label>
-                本月生活費（元）
-                <input id="input-allowance" type="number" min="1000" step="500" value="12000" />
-              </label>
-              <label>
-                本月已花（元）
-                <input id="input-spent" type="number" min="0" step="500" value="5600" />
-              </label>
-              <label>
-                距下次入帳（天）
-                <input id="input-days" type="number" min="1" max="31" value="16" />
-              </label>
-            </div>
-
-            <details class="audit-details">
-              <summary>🧮 查看確定性手算算式（AI 不猜數字）</summary>
-              <ul id="student-audit-list" class="audit-list"></ul>
-            </details>
+            <div class="alert-chip safe" id="student-alert-chip">節奏穩健</div>
           </div>
 
-          <!-- 右：舒服分類法（吃 / 穿 / 未來） -->
-          <div class="card">
-            <h3 class="card-title">舒服的分類法：吃、穿、未來</h3>
-            <p class="muted small">不逼你對發票，用三大塊直接看會不會月底破產。</p>
-            <div id="student-categories" class="cat-list"></div>
-            <div class="tip-banner" id="student-tip">今天學：信用卡與金融卡怎麼分，才不會月底破產</div>
+          <div class="grid-2">
+            <!-- 左：生活費核心儀表板 -->
+            <div class="card hero-card">
+              <div class="kpi-row">
+                <div>
+                  <div class="kpi-label">剩餘可用預算</div>
+                  <div class="kpi-value" id="student-remaining">NT$6,400</div>
+                  <div class="kpi-meta" id="student-days-meta">距離下次入帳 16 天</div>
+                </div>
+                <div class="daily-box">
+                  <div class="kpi-label">每日安心可花</div>
+                  <div class="daily-value" id="student-daily">NT$400</div>
+                  <div class="kpi-meta">/ 天</div>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="controls-inline">
+                <label>
+                  本月生活費（元）
+                  <input id="input-allowance" type="number" min="1000" step="500" value="12000" />
+                </label>
+                <label>
+                  本月已花（元）
+                  <input id="input-spent" type="number" min="0" step="100" value="5600" />
+                </label>
+                <label>
+                  距下次入帳（天）
+                  <input id="input-days" type="number" min="1" max="31" value="16" />
+                </label>
+              </div>
+
+              <details class="audit-details">
+                <summary>🧮 查看確定性手算算式（程式精算，AI 不猜數字）</summary>
+                <ul id="student-audit-list" class="audit-list"></ul>
+              </details>
+            </div>
+
+            <!-- 右：舒服分類法（吃 / 穿 / 未來）+ 快速記一筆 -->
+            <div class="card">
+              <h3 class="card-title">舒服的分類法：吃、穿、未來</h3>
+              <p class="muted small">三大類直接看月底會不會透支，也可以隨時記一筆即時更新。</p>
+              <div id="student-categories" class="cat-list"></div>
+
+              <form id="quick-expense-form" class="quick-expense-row">
+                <select id="expense-cat" aria-label="消費分類">
+                  <option value="eat">吃（飲食日常）</option>
+                  <option value="wear">穿（生活採買）</option>
+                  <option value="future">未來（儲蓄目標）</option>
+                </select>
+                <input id="expense-amount" type="number" min="1" step="10" placeholder="金額（元）" required />
+                <button class="btn btn-ghost btn-sm" type="submit">+ 記一筆</button>
+              </form>
+
+              <div class="tip-banner" id="student-tip">小提醒：先留住「未來」那一份，剩下的再安心分配給日常。</div>
+            </div>
+          </div>
+
+          <div class="cta-bar">
+            <div class="cta-text">
+              <strong>準備踏入職場或已有固定薪水？</strong>
+              <span>切換到薪水分配模式，看看三鍋保命金與每月可投資空間</span>
+            </div>
+            <button id="btn-switch-to-firstpay" class="btn btn-primary" type="button">
+              💼 切換為第一份薪水首頁 →
+            </button>
           </div>
         </div>
 
-        <div class="cta-bar">
-          <div class="cta-text">
-            <strong>人生進入下一站？</strong>
-            <span>試試看畢業後第一份薪水入帳，App 如何動態重組首頁</span>
+        <!-- Sub-view B: 新鮮人第一份薪水首頁 -->
+        <div id="home-firstpay" class="hidden">
+          <div class="panel-header">
+            <div>
+              <span class="tag tag-accent" id="fp-badge">新鮮人｜第一份薪水</span>
+              <h2 id="fp-title">薪水入帳了，先守住安全水位再開始投資</h2>
+              <p class="muted" id="fp-subtitle">依你的實際收支動態組合銀行核准元件：固定支出、3 個月保命錢與可投資空間。</p>
+            </div>
+            <button id="btn-switch-to-student" class="btn btn-ghost" type="button">← 切回學生生活費首頁</button>
           </div>
-          <button id="btn-trigger-firstpay" class="btn btn-primary" type="button">
-            🎓 模擬畢業：第一份薪水入帳（NT$42,000）→
-          </button>
+
+          <!-- 可編輯的個人財務參數 -->
+          <div class="card fp-inputs-card">
+            <div class="card-head-row">
+              <h3 class="card-title">我的收支與存款設定（修改即重算）</h3>
+              <span class="muted small">所有數字由確定性程式重算</span>
+            </div>
+            <div class="controls-4">
+              <label>
+                本月實領薪資（元）
+                <input id="fp-input-income" type="number" min="0" step="1000" value="42000" />
+              </label>
+              <label>
+                每月固定支出（房租／學貸）
+                <input id="fp-input-fixed" type="number" min="0" step="500" value="16000" />
+              </label>
+              <label>
+                每月日常生活費
+                <input id="fp-input-flex" type="number" min="0" step="500" value="14000" />
+              </label>
+              <label>
+                目前已有存款（元）
+                <input id="fp-input-savings" type="number" min="0" step="1000" value="68000" />
+              </label>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card stat-card">
+              <div class="kpi-label">本月實領薪資</div>
+              <div class="kpi-value" id="fp-income">NT$42,000</div>
+              <div class="kpi-meta" id="fp-cashflow-split">固定 NT$16,000 · 生活 NT$14,000 · 儲蓄 NT$12,000</div>
+            </div>
+            <div class="card stat-card">
+              <div class="kpi-label">第一鍋：3 個月保命錢</div>
+              <div class="kpi-value" id="fp-safety-pct">100%</div>
+              <div class="kpi-meta" id="fp-safety-detail">已備妥 NT$48,000 / 目標 NT$48,000</div>
+            </div>
+            <div class="card stat-card highlight-card">
+              <div class="kpi-label">建議每月定期定額空間</div>
+              <div class="kpi-value" id="fp-dca-amount">NT$5,000</div>
+              <div class="kpi-meta">已扣除固定支出、生活費與安全緩衝</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- 兩期對比表 -->
+            <div class="card">
+              <h3 class="card-title">財務成長對比（學生期 → 領薪後）</h3>
+              <p class="muted small">所有數字 100% 由確定性程式計算，可展開手算核對。</p>
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>指標</th>
+                    <th>學生期</th>
+                    <th>領薪後</th>
+                  </tr>
+                </thead>
+                <tbody id="fp-comparison-body"></tbody>
+              </table>
+              <details class="audit-details">
+                <summary>🧮 展開三鍋水位手算核對算式</summary>
+                <ul id="fp-audit-list" class="audit-list"></ul>
+              </details>
+            </div>
+
+            <!-- 銀行已核准元件：三鍋水位 -->
+            <div class="card">
+              <h3 class="card-title">三鍋安全水位（先保命、再規劃）</h3>
+              <div id="fp-buckets-bars" class="bucket-list"></div>
+              <div class="cta-box-inner">
+                <p class="small muted">想看看不同每月扣款金額對現金流的影響，並了解費用與風險嗎？</p>
+                <button id="btn-start-dca" class="btn btn-accent full-width" type="button">
+                  📈 前往定期定額試算與授權摘要 →
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Stage 2: 新鮮人首頁（第一份薪水） -->
-      <div id="panel-firstpay" class="stage-panel hidden">
-        <div class="panel-header">
-          <div>
-            <span class="tag tag-accent" id="fp-badge">新鮮人｜第一份薪水</span>
-            <h2 id="fp-title">第一份薪水入帳了，怎麼分配？</h2>
-            <p class="muted" id="fp-subtitle">不是任意生成交易畫面，而是組合銀行已核准的收支與備用金元件。</p>
-          </div>
-          <button id="btn-back-student" class="btn btn-ghost" type="button">← 回到學生首頁</button>
-        </div>
-
-        <div class="grid-3">
-          <div class="card stat-card">
-            <div class="kpi-label">本月實領薪資</div>
-            <div class="kpi-value" id="fp-income">NT$42,000</div>
-            <div class="kpi-meta" id="fp-cashflow-split">固定 NT$16,000 · 生活 NT$14,000 · 儲蓄 NT$12,000</div>
-          </div>
-          <div class="card stat-card">
-            <div class="kpi-label">第一鍋：3 個月保命錢</div>
-            <div class="kpi-value" id="fp-safety-pct">100%</div>
-            <div class="kpi-meta" id="fp-safety-detail">已備妥 NT$48,000 / 目標 NT$48,000</div>
-          </div>
-          <div class="card stat-card highlight-card">
-            <div class="kpi-label">每月可定期定額空間</div>
-            <div class="kpi-value" id="fp-dca-amount">NT$5,000</div>
-            <div class="kpi-meta">已扣除固定支出、生活費與預備金</div>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <!-- 兩期對比表 -->
-          <div class="card">
-            <h3 class="card-title">兩期指標對比（學生期 → 領第一份薪水）</h3>
-            <p class="muted small">所有數字 100% 由確定性程式計算，可手算核對。</p>
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>指標</th>
-                  <th>學生期</th>
-                  <th>領薪後</th>
-                </tr>
-              </thead>
-              <tbody id="fp-comparison-body"></tbody>
-            </table>
-            <details class="audit-details">
-              <summary>🧮 展開新鮮人三鍋手算核對算式</summary>
-              <ul id="fp-audit-list" class="audit-list"></ul>
-            </details>
-          </div>
-
-          <!-- 銀行已核准元件：三鍋水位 -->
-          <div class="card">
-            <h3 class="card-title">銀行已核准元件：三鍋安全水位</h3>
-            <div id="fp-buckets-bars" class="bucket-list"></div>
-            <div class="cta-box-inner">
-              <p class="small muted">確認保命金與租屋押金都有著落了，想開始用每月 NT$5,000 做長期定期定額嗎？</p>
-              <button id="btn-start-dca" class="btn btn-accent full-width" type="button">
-                📈 我想開始定期定額 → 閱讀風險與授權摘要
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Stage 3: 定期定額風險說明 ＋ 個人記憶 ＋ 授權摘要 (F09) -->
+      <!-- Tab 2: 定期定額試算、風險說明、個人記憶與授權摘要 (F09) -->
       <div id="panel-authorize" class="stage-panel hidden">
         <div class="panel-header">
           <div>
-            <span class="tag tag-accent">F09｜風險說明與授權摘要</span>
+            <span class="tag tag-accent">理財準備與資料自主權</span>
             <h2>我的 Agent 認識我，不代表銀行要知道我的一切</h2>
-            <p class="muted">先看懂費用與最壞情況，再由你決定這次要分享哪些欄位給華南理專。</p>
+            <p class="muted">先試算每月扣款對現金流的影響、看懂費用與最壞情況，再由你決定要授權哪些欄位給華南理專。</p>
           </div>
-          <button id="btn-back-firstpay" class="btn btn-ghost" type="button">← 回新鮮人首頁</button>
+          <button id="btn-back-home" class="btn btn-ghost" type="button">← 回我的首頁</button>
         </div>
 
-        <!-- 風險說明 -->
+        <!-- 定期定額現金流壓力測試 + 風險說明 -->
+        <div class="card dca-calc-card">
+          <div class="card-head-row">
+            <div>
+              <h3 class="card-title">每月定期定額現金流試算（不推薦特定標的）</h3>
+              <p class="muted small">選擇預計每月投入金額，立刻確認是否會影響日常生活與 3 個月保命錢。</p>
+            </div>
+            <div class="dca-preset-pills">
+              <button class="dca-pill" data-dca="3000" type="button">NT$3,000</button>
+              <button class="dca-pill active" data-dca="5000" type="button">NT$5,000</button>
+              <button class="dca-pill" data-dca="8000" type="button">NT$8,000</button>
+              <input id="dca-custom-input" type="number" min="1000" step="500" value="5000" aria-label="自訂每月定期定額金額" />
+            </div>
+          </div>
+          <div id="dca-stress-banner" class="dca-stress-banner safe"></div>
+        </div>
+
         <div class="card risk-card">
           <h3 class="card-title" id="risk-title">開始定期定額前，先聽懂這 3 件事（不推薦特定標的）</h3>
           <div id="risk-items" class="grid-3"></div>
@@ -203,16 +293,25 @@
         </div>
 
         <div class="grid-2">
-          <!-- 左：個人端記憶（可看可改可刪，與銀行端隔離） -->
+          <!-- 左：個人端記憶（可看可改可刪可新增，與銀行端隔離） -->
           <div class="card">
             <div class="card-head-row">
               <div>
                 <h3 class="card-title">個人端｜AI 對我的了解</h3>
-                <p class="muted small">本地記憶可隨時確認、修改或刪除；私人記憶不會傳給銀行。</p>
+                <p class="muted small">本地記憶可隨時確認、修改、新增或刪除；私人記憶不會傳給銀行。</p>
               </div>
               <span class="pill-badge">個人端隔離</span>
             </div>
             <div id="memory-list" class="memory-list"></div>
+
+            <form id="add-memory-form" class="add-memory-row">
+              <input id="new-memory-input" type="text" placeholder="新增一筆個人目標或備忘（例如：明年想去日本交換）" />
+              <label class="private-check">
+                <input id="new-memory-private" type="checkbox" />
+                設為私人（永不傳給銀行）
+              </label>
+              <button class="btn btn-ghost btn-sm" type="submit">+ 新增記憶</button>
+            </form>
           </div>
 
           <!-- 右：授權摘要勾選清單 -->
@@ -234,17 +333,90 @@
           </div>
         </div>
       </div>
+
+      <!-- Tab 3: 成交後陪伴（生活變動重算） -->
+      <div id="panel-companion" class="stage-panel hidden">
+        <div class="panel-header">
+          <div>
+            <span class="tag tag-navy">成交後持續陪伴</span>
+            <h2>買完之後，生活變了怎麼辦？</h2>
+            <p class="muted">當房租調漲、準備搬家或收到獎金時，先用自己的真實收支重算一次，決定要不要調整扣款。</p>
+          </div>
+          <button id="btn-companion-back" class="btn btn-ghost" type="button">← 回我的首頁</button>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">點選常見生活變動情境，或自訂金額重算</h3>
+          <div class="intent-quick-row">
+            <button class="event-chip active" data-event="move" type="button">
+              <strong>📦 準備搬家（需付押金 NT$24,000）</strong>
+              <span>一次性動用存款，且月租增加 NT$2,000</span>
+            </button>
+            <button class="event-chip" data-event="rent_up" type="button">
+              <strong>🏠 房租／固定支出增加 NT$4,500</strong>
+              <span>檢視每月現金緩衝是否足夠支應扣款</span>
+            </button>
+            <button class="event-chip" data-event="raise" type="button">
+              <strong>🎉 調薪 +NT$5,000</strong>
+              <span>確認安全水位後是否有餘裕提高儲蓄</span>
+            </button>
+          </div>
+
+          <div class="controls-inline">
+            <label>
+              一次性支出／動用存款（元）
+              <input id="ev-one-time" type="number" min="0" step="1000" value="24000" />
+            </label>
+            <label>
+              每月固定支出變動（元）
+              <input id="ev-fixed-delta" type="number" step="500" value="2000" />
+            </label>
+            <label>
+              每月收入變動（元）
+              <input id="ev-income-delta" type="number" step="500" value="0" />
+            </label>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title">變動後財務現況重算</h3>
+            <div class="companion-kpis">
+              <div>
+                <div class="kpi-label">變動後每月淨儲蓄</div>
+                <div class="kpi-value" id="comp-new-saved">NT$10,000</div>
+              </div>
+              <div>
+                <div class="kpi-label">3 個月保命錢達成率</div>
+                <div class="kpi-value" id="comp-safety-pct">81.5%</div>
+              </div>
+              <div>
+                <div class="kpi-label">扣除定期定額後緩衝</div>
+                <div class="kpi-value" id="comp-buffer">NT$5,000</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="comp-advice-card">
+            <h3 class="card-title" id="comp-advice-title">建議微調每月定期定額金額</h3>
+            <p id="comp-advice-body"></p>
+            <div class="companion-actions">
+              <button id="btn-companion-to-auth" class="btn btn-accent" type="button">更新需求並通知華南理專重新檢視</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== 理專端視角 (RM View) ==================== -->
     <section id="rm-view" class="hidden">
       <div class="panel-header">
         <div>
-          <span class="tag tag-navy">銀行理專端（RM View）｜模擬接續畫面</span>
-          <h2 id="rm-customer-alias">林宇翔（首次薪轉潛力戶・合成模擬）</h2>
+          <span class="tag tag-navy">銀行理專端（RM View）｜受託接續視角</span>
+          <h2 id="rm-customer-alias">林宇翔（首次薪轉潛力戶・合成資料）</h2>
           <p class="muted" id="rm-summary-line">客戶已授權 5 項需求欄位。</p>
         </div>
-        <button id="btn-rm-back-customer" class="btn btn-ghost" type="button">← 回客戶端調整授權</button>
+        <button id="btn-rm-back-customer" class="btn btn-ghost" type="button">← 回個人端調整授權</button>
       </div>
 
       <div class="privacy-banner">
@@ -254,14 +426,14 @@
 
       <div class="grid-2">
         <div class="card">
-          <h3 class="card-title">客戶已授權之結構化需求（省去重複填表與訪談時間）</h3>
+          <h3 class="card-title">客戶已授權之結構化需求</h3>
           <div id="rm-authorized-items" class="rm-items"></div>
         </div>
 
         <div class="card">
-          <h3 class="card-title">理專接手建議開場與合規提醒</h3>
+          <h3 class="card-title">理專接手建議確認事項與合規提醒</h3>
           <div class="rm-north-star">
-            <span class="kpi-label">銀行追蹤指標（北極星）</span>
+            <span class="kpi-label">銀行追蹤指標</span>
             <div class="rm-ns-val" id="rm-north-star-tag">首次薪轉轉換漏斗（First Pay）</div>
           </div>
           <h4 class="subhead">建議理專確認事項：</h4>
@@ -279,12 +451,12 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>臺大 × 華南金融科技黑客松（Fincode_43）· First Pay</span>
-      <span>100% 合成模擬資料 · 確定性程式計算 · 個人端與銀行端隔離 · 不推薦特定標的</span>
+      <span>華南 First Pay · 臺大 × 華南金融科技黑客松（Fincode_43）</span>
+      <span>合成資料與確定性試算 · 個人端與銀行端隔離 · 不推薦特定標的</span>
     </div>
   </footer>
 
-  <script src="/fallback_engine.js"></script>
-  <script src="/app.js"></script>
+  <script src="fallback_engine.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
