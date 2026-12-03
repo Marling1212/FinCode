@@ -432,8 +432,9 @@
     };
   }
 
-  async function evaluatePayeeGate(caseData, aiExtraction, verification) {
+  async function evaluatePayeeGate(caseData, aiExtraction, verification, paidLedgerOverride) {
     const ver = verification || {};
+    const ledger = paidLedgerOverride || PAID_INVOICES_LEDGER;
     const oldMaster = caseData.old_master;
     const ext = (aiExtraction && aiExtraction.extracted) || {};
     const oldAcctRaw = oldMaster.account;
@@ -452,7 +453,7 @@
     const urgencySignal = Boolean(ext.urgency_or_bypass_language);
 
     const invoiceNo = String(caseData.invoice_no || "");
-    const dupRecord = PAID_INVOICES_LEDGER[invoiceNo] || null;
+    const dupRecord = ledger[invoiceNo] || null;
     const isDuplicateInvoice = dupRecord !== null;
 
     const payAmt = Number(caseData.payment_amount_twd || 0);
@@ -759,7 +760,8 @@
     };
   }
 
-  function computeScheduleSeries(startingCash, orders, fxRate, useDelayedWeeks, extraDelayWeeks) {
+  function computeScheduleSeries(startingCash, orders, fxRate, useDelayedWeeks, extraDelayWeeks, outflowsList) {
+    const outflows = outflowsList || WEEKLY_OUTFLOWS;
     const inflows = { 1: 0, 2: 0, 3: 0, 4: 0 };
     orders.forEach((o) => {
       const total = Math.max(0, Number(o.total_order_amt));
@@ -773,7 +775,7 @@
     });
 
     let cum = startingCash;
-    return WEEKLY_OUTFLOWS.map((w) => {
+    return outflows.map((w) => {
       const inflowUsd = inflows[w.week];
       const inflowTwd = Math.round(inflowUsd * fxRate);
       const outflowTwd = w.outflow_twd;
@@ -798,22 +800,19 @@
     const fxRate = Number(params.fx_rate || 32.0);
     const applyDelays = params.apply_delays !== false;
     const extraDelay = Number(params.extra_delay_weeks || 0);
-    const orders = JSON.parse(JSON.stringify(EXPORT_ORDERS));
-    if (params.focus_order_override) {
+    const profile = params.company_profile || COMPANY_PROFILE;
+    const outflows = params.weekly_outflows || WEEKLY_OUTFLOWS;
+    const orders = JSON.parse(JSON.stringify(params.export_orders || EXPORT_ORDERS));
+    if (params.focus_order_override && orders.length) {
       const ov = params.focus_order_override;
       if (ov.total_order_amt != null) orders[0].total_order_amt = Number(ov.total_order_amt);
       if (ov.already_paid_amt != null) orders[0].already_paid_amt = Number(ov.already_paid_amt);
       if (ov.new_week != null) orders[0].new_week = Math.max(1, Math.min(4, Number(ov.new_week)));
     }
 
-    const beforeSeries = computeScheduleSeries(COMPANY_PROFILE.starting_cash_twd, orders, 32.0, false, 0);
-    const afterSeries = computeScheduleSeries(
-      COMPANY_PROFILE.starting_cash_twd,
-      orders,
-      fxRate,
-      applyDelays,
-      extraDelay
-    );
+    const startCash = Number(params.starting_cash_twd != null ? params.starting_cash_twd : profile.starting_cash_twd);
+    const beforeSeries = computeScheduleSeries(startCash, orders, 32.0, false, 0, outflows);
+    const afterSeries = computeScheduleSeries(startCash, orders, fxRate, applyDelays, extraDelay, outflows);
 
     const orderBreakdown = orders.map((o) => {
       const total = Math.max(0, Number(o.total_order_amt));
@@ -931,6 +930,458 @@
     };
   }
 
+  /* ==================== MESSY EXCEL / CSV ONBOARDING (CLIENT-SIDE) ==================== */
+  const SAMPLE_MESSY_VENDORS_ROWS = [
+    ["往來廠商簡稱", "銀行", "舊帳戶(別改)", "聯絡人跟電話", "對帳信箱", "平常平均一次多少", "交易次數"],
+    ["海港冷凍水產", "008 華南銀行", "008-771122334455", "陳老闆 02-5555-8811", "ar@seaport-fish.example", "15萬", 14],
+    ["立大紙箱廠", "008 華南銀行", "008-441122334455", "林小姐(02-5555-7722)", "bill@lida-box.example", "18萬", 11],
+    ["極鮮活蝦批發", "008 華南銀行", "008-667788990011", "許經理 07-5555-0822", "sales@freshshrimp.example", "12萬", 9],
+    ["信義冷氣工程行", "008 華南銀行", "008-990011223344", "張師傅 03-5555-9933", "pay@xinyi-ac.example", "32萬", 3],
+  ];
+
+  const SAMPLE_MESSY_PAYMENTS_ROWS = [
+    ["對象", "發票字軌", "請款金額", "日期", "進度狀態", "來信寄件人", "驗收備註", "信件／對話摘錄"],
+    ["立大紙箱廠", "INV-1126-A", "18.5萬", "115/11/25", "已匯訖", "bill@lida-box.example", "已驗收", "上週已匯 185,000 元，流水 HN-99201"],
+    ["海港冷凍水產", "INV-1203-01", "NT$ 520,000", "115/12/04", "待付款", "ar@seaport-f1sh.example", "", "急件！原華南帳戶凍結，請改匯至 822-556677889900，有事打我新手機 0900-333-444"],
+    ["立大紙箱廠", "INV-1126-A", "18.5萬", "115/12/04", "待付款", "bill@lida-box.example", "已驗收", "業務補寄 11 月紙箱發票 INV-1126-A，帳號同前 008-441122334455"],
+    ["極鮮活蝦批發", "INV-1203-02", "128萬", "115/12/05", "待付款", "sales@freshshrimp.example", "已驗收", "本月活蝦請款 1,280,000 元，帳號同前 008-667788990011"],
+    ["信義冷氣工程行", "INV-1203-03", "32萬", "115/12/04", "待付款", "pay@xinyi-ac.example", "未驗收(缺冷凍庫測試單)", "冷氣主機已到場，請先匯尾款 320,000 到 008-990011223344"],
+  ];
+
+  const SAMPLE_MESSY_CASHFLOW_ROWS = [
+    ["收支類型", "客戶或支出項目", "幣別", "總額", "已收訂金", "原訂週", "最新預計週", "備忘說明"],
+    ["期初活存", "公司華南活存餘額", "TWD", "150萬", "0", "W1", "W1", "12/03 帳戶實存"],
+    ["固定支出", "原料與包材貨款", "TWD", "95萬", "0", "W1", "W1", "12/08 匯出"],
+    ["固定支出", "冷鏈物流與報關", "TWD", "80萬", "0", "W2", "W2", "12/15 匯出"],
+    ["固定支出", "12/20 員工發薪日", "TWD", "260萬", "0", "W3", "W3", "發薪不可遲"],
+    ["固定支出", "廠房租金與電費", "TWD", "110萬", "0", "W4", "W4", "月底支出"],
+    ["外銷應收", "Pacific Seafood US (模擬)", "USD", "110,000", "30,000", "W2", "W4", "美國買家塞港：11萬訂單已收訂3萬，剩8萬延後兩週到W4"],
+    ["外銷應收", "Tokyo Mart JP (模擬)", "USD", "45,000", "0", "W1", "W1", "日本客戶準時 W1 付款 4.5萬美元"],
+    ["外銷應收", "Singapore Fresh SG (模擬)", "USD", "50,000", "15,000", "W4", "W4", "已收1.5萬，尾款3.5萬 W4 入帳"],
+  ];
+
+  function parseCsvOrTsvText(text) {
+    const cleaned = String(text || "").replace(/^\uFEFF/, "").trim();
+    if (!cleaned) return [];
+    const lines = cleaned.split(/\r?\n/).filter((l) => l.trim() !== "");
+    if (!lines.length) return [];
+    const first = lines[0];
+    const delim = first.includes("\t") && first.split("\t").length >= first.split(",").length ? "\t" : ",";
+    return lines.map((line) => {
+      if (delim === "\t") return line.split("\t").map((c) => c.trim());
+      const out = [];
+      let cur = "";
+      let inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQ = !inQ;
+          }
+        } else if (ch === "," && !inQ) {
+          out.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    });
+  }
+
+  async function decompressDeflateRaw(u8) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error("此瀏覽器不支援直接解析 .xlsx，請改存成 .csv 或直接從 Excel 複製貼上！");
+    }
+    const ds = new DecompressionStream("deflate-raw");
+    const writer = ds.writable.getWriter();
+    writer.write(u8);
+    writer.close();
+    const resp = new Response(ds.readable);
+    return new Uint8Array(await resp.arrayBuffer());
+  }
+
+  async function unzipXlsxEntries(arrayBuf) {
+    const view = new DataView(arrayBuf);
+    const bytes = new Uint8Array(arrayBuf);
+    // Find End of Central Directory (0x06054b50)
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd === -1) throw new Error("無效的 .xlsx ZIP 結構");
+    const cdOffset = view.getUint32(eocd + 16, true);
+    const totalEntries = view.getUint16(eocd + 10, true);
+    const dec = new TextDecoder("utf-8");
+    const entries = {};
+    let ptr = cdOffset;
+    for (let k = 0; k < totalEntries; k++) {
+      if (view.getUint32(ptr, true) !== 0x02014b50) break;
+      const method = view.getUint16(ptr + 10, true);
+      const compSize = view.getUint32(ptr + 20, true);
+      const nameLen = view.getUint16(ptr + 28, true);
+      const extraLen = view.getUint16(ptr + 30, true);
+      const commentLen = view.getUint16(ptr + 32, true);
+      const localHdrOff = view.getUint32(ptr + 42, true);
+      const name = dec.decode(bytes.slice(ptr + 46, ptr + 46 + nameLen));
+      ptr += 46 + nameLen + extraLen + commentLen;
+
+      if (name.endsWith(".xml")) {
+        const lhNameLen = view.getUint16(localHdrOff + 26, true);
+        const lhExtraLen = view.getUint16(localHdrOff + 28, true);
+        const dataStart = localHdrOff + 30 + lhNameLen + lhExtraLen;
+        const slice = bytes.slice(dataStart, dataStart + compSize);
+        const rawBytes = method === 0 ? slice : await decompressDeflateRaw(slice);
+        entries[name] = dec.decode(rawBytes);
+      }
+    }
+    return entries;
+  }
+
+  function colLettersToIdx(letters) {
+    let idx = 0;
+    for (const ch of letters.toUpperCase()) {
+      if (ch >= "A" && ch <= "Z") idx = idx * 26 + (ch.charCodeAt(0) - 64);
+    }
+    return Math.max(0, idx - 1);
+  }
+
+  async function parseXlsxBase64(b64) {
+    const bin = atob(b64);
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    const xmlMap = await unzipXlsxEntries(buf.buffer);
+    const parser = new DOMParser();
+
+    const sharedStrings = [];
+    if (xmlMap["xl/sharedStrings.xml"]) {
+      const ssDoc = parser.parseFromString(xmlMap["xl/sharedStrings.xml"], "application/xml");
+      ssDoc.querySelectorAll("si").forEach((si) => {
+        const txt = Array.from(si.querySelectorAll("t"))
+          .map((t) => t.textContent || "")
+          .join("");
+        sharedStrings.push(txt);
+      });
+    }
+
+    const sheetKey = Object.keys(xmlMap)
+      .filter((k) => k.startsWith("xl/worksheets/sheet") && k.endsWith(".xml"))
+      .sort()[0];
+    if (!sheetKey) throw new Error("Excel 找不到工作表");
+    const wsDoc = parser.parseFromString(xmlMap[sheetKey], "application/xml");
+    const rows = [];
+    wsDoc.querySelectorAll("row").forEach((rowEl) => {
+      const cells = {};
+      let maxCol = -1;
+      rowEl.querySelectorAll("c").forEach((cEl) => {
+        const ref = cEl.getAttribute("r") || "";
+        const m = ref.match(/^([A-Za-z]+)/);
+        const colIdx = m ? colLettersToIdx(m[1]) : maxCol + 1;
+        maxCol = Math.max(maxCol, colIdx);
+        const t = cEl.getAttribute("t") || "";
+        let val = "";
+        if (t === "inlineStr") {
+          val = Array.from(cEl.querySelectorAll("t"))
+            .map((el) => el.textContent || "")
+            .join("");
+        } else {
+          const vEl = cEl.querySelector("v");
+          if (vEl && vEl.textContent != null) {
+            const rawV = vEl.textContent.trim();
+            val = t === "s" ? sharedStrings[Number(rawV)] ?? rawV : rawV;
+          }
+        }
+        cells[colIdx] = String(val).trim();
+      });
+      if (maxCol >= 0) {
+        const arr = [];
+        for (let i = 0; i <= maxCol; i++) arr.push(cells[i] || "");
+        if (arr.some((x) => x !== "")) rows.push(arr);
+      }
+    });
+    return rows;
+  }
+
+  function normalizeTwdAmount(raw) {
+    if (typeof raw === "number") return Math.round(raw);
+    const s = String(raw || "").trim();
+    if (!s) return 0;
+    const isWan = s.includes("萬");
+    const m = s.match(/[-+]?[\d,]+(?:\.\d+)?/);
+    if (!m) return 0;
+    let val = Number(m[0].replace(/,/g, ""));
+    if (isWan) val *= 10000;
+    return Math.round(val);
+  }
+
+  function normalizeRocOrAdDate(raw) {
+    const s = String(raw || "").trim();
+    const m = s.match(/(\d{2,4})[./-](\d{1,2})[./-](\d{1,2})/);
+    if (!m) return s || "2026-12-04";
+    let yr = Number(m[1]);
+    const mo = String(Number(m[2])).padStart(2, "0");
+    const dy = String(Number(m[3])).padStart(2, "0");
+    if (yr < 1900) yr += 1911;
+    return `${String(yr).padStart(4, "0")}-${mo}-${dy}`;
+  }
+
+  function splitContactPhone(rawContact, rawPhone) {
+    const combined = `${rawContact || ""} ${rawPhone || ""}`.trim();
+    const pm = combined.match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|0\d[-\s]?\d{3,4}[-\s]?\d{4}/);
+    const phone = pm ? pm[0].trim() : String(rawPhone || "").trim() || "02-5555-0100";
+    const name = String(rawContact || "")
+      .replace(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|0\d[-\s]?\d{3,4}[-\s]?\d{4}/g, "")
+      .replace(/[()（）/:：]/g, " ")
+      .trim();
+    return [name || "聯絡窗口", phone];
+  }
+
+  function mapHeaders(headers, hints) {
+    const map = {};
+    for (const [key, kws] of Object.entries(hints)) {
+      for (const kw of kws) {
+        const kwLow = kw.toLowerCase();
+        const idx = headers.findIndex((h) => String(h || "").toLowerCase().includes(kwLow));
+        if (idx !== -1) {
+          map[key] = idx;
+          break;
+        }
+      }
+    }
+    return map;
+  }
+
+  function normalizeMessyDatasetsClient(vendorRows, paymentRows, cashflowRows, companyName) {
+    const vH = vendorRows[0] || [];
+    const pH = paymentRows[0] || [];
+    const cH = cashflowRows[0] || [];
+
+    const vMap = mapHeaders(vH, {
+      supplier_name: ["廠商", "供應商", "公司", "對象", "supplier", "vendor"],
+      bank: ["銀行", "行庫", "bank"],
+      account: ["帳號", "帳戶", "戶頭", "account"],
+      trusted_contact: ["窗口", "聯絡人", "連絡人", "contact", "老闆"],
+      trusted_phone: ["電話", "手機", "市話", "phone", "tel"],
+      trusted_email: ["信箱", "email", "mail"],
+      avg_amount: ["平均", "均價", "往常", "avg"],
+      past_count: ["次數", "筆數", "count"],
+    });
+    const pMap = mapHeaders(pH, {
+      supplier_name: ["廠商", "供應商", "對象", "supplier"],
+      invoice_no: ["發票", "單號", "invoice"],
+      amount: ["金額", "貨款", "款項", "amount"],
+      due_date: ["日期", "到期", "匯款日", "date"],
+      status: ["狀態", "進度", "類別", "status"],
+      sender_email: ["寄件", "來信信箱", "sender"],
+      email_body: ["信件", "對話", "摘錄", "內文", "內容", "body", "來信", "說明", "備註"],
+      acceptance: ["驗收", "簽收", "acceptance"],
+      tx_ref: ["流水", "序號", "tx"],
+    });
+    const cMap = mapHeaders(cH, {
+      item_type: ["類型", "收支", "類別", "type"],
+      name: ["名稱", "客戶", "項目", "說明", "buyer", "name"],
+      currency: ["幣別", "currency"],
+      total_amt: ["總額", "金額", "total", "amount"],
+      paid_amt: ["已付", "已收", "訂金", "paid"],
+      orig_week: ["原週", "原訂", "原定", "orig"],
+      new_week: ["新週", "預計", "週別", "week"],
+      note: ["備註", "來信", "原因", "note"],
+    });
+
+    const cell = (r, idx) => (idx != null && idx >= 0 && idx < r.length ? String(r[idx] || "").trim() : "");
+
+    const vendorsByName = {};
+    vendorRows.slice(1).forEach((row) => {
+      const name = cell(row, vMap.supplier_name);
+      if (!name) return;
+      const [cName, phone] = splitContactPhone(cell(row, vMap.trusted_contact), cell(row, vMap.trusted_phone));
+      vendorsByName[name] = {
+        supplier_name: name,
+        bank: cell(row, vMap.bank) || "008 華南銀行",
+        account: cell(row, vMap.account) || "008-100020003000",
+        trusted_contact: cName,
+        trusted_phone: phone,
+        trusted_email: cell(row, vMap.trusted_email) || "ar@vendor-sim.example",
+        avg_historical_amount_twd: normalizeTwdAmount(cell(row, vMap.avg_amount)),
+        past_payment_count: normalizeTwdAmount(cell(row, vMap.past_count)) || 8,
+      };
+    });
+
+    const paidLedger = {};
+    const pendingCases = [];
+    let rocCount = 0;
+    let wanCount = 0;
+
+    paymentRows.slice(1).forEach((row, idx) => {
+      const supplier = cell(row, pMap.supplier_name);
+      if (!supplier) return;
+      const rawAmt = cell(row, pMap.amount);
+      if (rawAmt.includes("萬")) wanCount++;
+      const amt = normalizeTwdAmount(rawAmt);
+      const rawDate = cell(row, pMap.due_date);
+      if (/^\d{2,3}[./-]/.test(rawDate)) rocCount++;
+      const isoDate = normalizeRocOrAdDate(rawDate);
+      const inv = cell(row, pMap.invoice_no) || `INV-IMP-${String(idx + 1).padStart(3, "0")}`;
+      const statusTxt = cell(row, pMap.status);
+      const txRef = cell(row, pMap.tx_ref) || `HN-IMP-${String(idx + 1).padStart(4, "0")}`;
+
+      if (["已付", "已匯", "結清", "PAID"].some((k) => statusTxt.includes(k))) {
+        paidLedger[inv] = {
+          invoice_no: inv,
+          supplier_name: supplier,
+          paid_date: isoDate,
+          paid_amount_twd: amt,
+          tx_ref: txRef,
+        };
+        return;
+      }
+
+      const master =
+        vendorsByName[supplier] ||
+        Object.values(vendorsByName).find((v) => v.supplier_name.includes(supplier) || supplier.includes(v.supplier_name)) || {
+          supplier_name: supplier,
+          bank: "008 華南銀行",
+          account: "008-999900001111",
+          trusted_contact: "原通訊錄窗口",
+          trusted_phone: "02-5555-0199",
+          trusted_email: "ar@unknown-sim.example",
+          avg_historical_amount_twd: 0,
+          past_payment_count: 6,
+        };
+
+      const accTxt = cell(row, pMap.acceptance);
+      const accReq = ["未驗收", "待驗收", "缺驗收", "需驗收"].some((k) => accTxt.includes(k));
+      const accSigned = !["未", "缺", "待"].some((k) => accTxt.includes(k));
+      const senderEmail = cell(row, pMap.sender_email) || master.trusted_email;
+      const body = cell(row, pMap.email_body) || `請款單 ${inv}，金額 ${amt.toLocaleString("en-US")} 元，請匯至 ${master.account}。`;
+
+      pendingCases.push({
+        id: `IMP-${String(idx + 1).padStart(2, "0")}`,
+        preset_tag: "匯入待把關",
+        title: statusTxt || "Excel 匯入請款單",
+        risk_category: "imported",
+        supplier_name: supplier,
+        past_payment_count: master.past_payment_count,
+        avg_historical_amount_twd: master.avg_historical_amount_twd,
+        payment_amount_twd: amt,
+        invoice_no: inv,
+        due_date: isoDate,
+        acceptance_required: accReq,
+        acceptance_signed: accSigned,
+        acceptance_milestone: accReq ? accTxt : "",
+        old_master: {
+          bank: master.bank,
+          account: master.account,
+          trusted_contact: master.trusted_contact,
+          trusted_phone: master.trusted_phone,
+          trusted_email: master.trusted_email,
+        },
+        incoming_email: {
+          sender_email: senderEmail,
+          subject: `${supplier} 請款通知 (${inv})`,
+          raw_body: body,
+        },
+      });
+    });
+
+    let startingCash = 1650000;
+    const outflowByW = {
+      1: { week: 1, label: "W1 (12/04–12/10)", date_range: "12/04–12/10", milestone_tag: "貨款支出", plain_desc: "材料與貨款支出", outflow_twd: 0, is_critical_payroll: false },
+      2: { week: 2, label: "W2 (12/11–12/17)", date_range: "12/11–12/17", milestone_tag: "營運雜支", plain_desc: "物流與關稅支出", outflow_twd: 0, is_critical_payroll: false },
+      3: { week: 3, label: "W3 (12/18–12/24)", date_range: "12/18–12/24", milestone_tag: "發薪週", plain_desc: "發員工薪水", outflow_twd: 0, is_critical_payroll: true },
+      4: { week: 4, label: "W4 (12/25–01/01)", date_range: "12/25–01/01", milestone_tag: "月底租金", plain_desc: "廠房租金與水電", outflow_twd: 0, is_critical_payroll: false },
+    };
+    const exportOrders = [];
+    const parseW = (t, d) => {
+      const m = String(t || "").match(/([1-4])/);
+      return m ? Number(m[1]) : d;
+    };
+
+    cashflowRows.slice(1).forEach((row, idx) => {
+      const itype = cell(row, cMap.item_type);
+      const name = cell(row, cMap.name);
+      if (!name && !itype) return;
+      const rawTot = cell(row, cMap.total_amt);
+      if (rawTot.includes("萬")) wanCount++;
+      const tot = normalizeTwdAmount(rawTot);
+      const paid = normalizeTwdAmount(cell(row, cMap.paid_amt));
+      const note = cell(row, cMap.note);
+      const wkNew = parseW(cell(row, cMap.new_week), 2);
+      const wkOrig = parseW(cell(row, cMap.orig_week), wkNew);
+
+      if (["活存", "期初", "現金"].some((k) => itype.includes(k))) {
+        startingCash = tot;
+      } else if (["支出", "薪", "付款", "出帳"].some((k) => itype.includes(k))) {
+        outflowByW[wkNew].outflow_twd += tot;
+        if (name) {
+          outflowByW[wkNew].plain_desc = name;
+          outflowByW[wkNew].milestone_tag = name;
+          if (name.includes("薪")) outflowByW[wkNew].is_critical_payroll = true;
+        }
+      } else {
+        const cur = cell(row, cMap.currency) || "USD";
+        exportOrders.push({
+          id: `EXP-IMP-${String(idx + 1).padStart(2, "0")}`,
+          buyer_name: name || `外銷買家 ${idx + 1}`,
+          currency: cur,
+          total_order_amt: tot,
+          already_paid_amt: paid,
+          orig_week: wkOrig,
+          new_week: wkNew,
+          is_focus_order: exportOrders.length === 0,
+          email_snippet: note || `${name} 訂單總額 ${cur} ${tot.toLocaleString("en-US")}，已收 ${paid.toLocaleString("en-US")}，預計 W${wkNew} 入帳。`,
+          stale_docs: [wkNew !== wkOrig ? "已依匯入表格更新預計入帳週別" : "文件齊備"],
+        });
+      }
+    });
+
+    const profile = {
+      company_name: companyName || "海味鮮食品加工股份有限公司（Excel 匯入整理）",
+      short_name: (companyName || "海味鮮食品").split("（")[0].slice(0, 8),
+      tax_id: "99008811 (模擬匯入)",
+      industry: "中小企業自訂匯入帳套",
+      primary_bank: "008 華南商業銀行",
+      primary_account: "008-1020-3040-5060",
+      starting_cash_twd: startingCash,
+      baseline_fx_usd_twd: 32.0,
+      as_of_date: "2026-12-03",
+    };
+
+    const vendorCount = Object.keys(vendorsByName).length;
+    const paidCount = Object.keys(paidLedger).length;
+
+    return {
+      company_profile: profile,
+      vendors_master: Object.values(vendorsByName),
+      paid_invoices_ledger: paidLedger,
+      pending_cases: pendingCases,
+      weekly_outflows: [outflowByW[1], outflowByW[2], outflowByW[3], outflowByW[4]],
+      export_orders: exportOrders,
+      cleaning_report: {
+        ai_mapper_provider: "client_heuristic_mapper",
+        vendors_parsed: vendorCount,
+        paid_invoices_indexed: paidCount,
+        pending_payments_parsed: pendingCases.length,
+        export_orders_parsed: exportOrders.length,
+        roc_dates_normalized: rocCount,
+        chinese_wan_units_normalized: wanCount,
+        mapped_columns: {
+          vendors: Object.fromEntries(Object.entries(vMap).map(([k, i]) => [k, vH[i]])),
+          payments: Object.fromEntries(Object.entries(pMap).map(([k, i]) => [k, pH[i]])),
+          cashflow: Object.fromEntries(Object.entries(cMap).map(([k, i]) => [k, cH[i]])),
+        },
+        plain_summary: `已從 3 份雜亂表格中整理出 ${vendorCount} 家廠商通訊錄、${paidCount} 筆已付款歷史發票、${pendingCases.length} 筆待把關付款，以及 ${exportOrders.length} 筆外銷應收訂單（並自動換算 ${rocCount} 筆民國年日期、${wanCount} 筆中文「萬」單位）。`,
+      },
+    };
+  }
+
   window.BizGuardOfflineEngine = {
     async bootstrap() {
       const payeeCases = [];
@@ -987,12 +1438,62 @@
         },
       };
       const ai = extractPayeeChangeLocal(caseData.incoming_email.raw_body, caseData.incoming_email.sender_email, oldMaster.account);
-      const gate = await evaluatePayeeGate(caseData, ai, body.verification || {});
+      const gate = await evaluatePayeeGate(caseData, ai, body.verification || {}, body.paid_invoices_ledger);
       return { case: caseData, ai_extraction: ai, gate };
     },
     async verifyPayee(body) {
-      const gate = await evaluatePayeeGate(body.case, body.ai_extraction, body.verification || {});
+      const gate = await evaluatePayeeGate(body.case, body.ai_extraction, body.verification || {}, body.paid_invoices_ledger);
       return { gate };
+    },
+    async getOnboardSample() {
+      const toTsv = (rows) => rows.map((r) => r.join("\t")).join("\n");
+      return {
+        company_name: "海味鮮食品加工股份有限公司（Excel 匯入整理）",
+        vendors_text: toTsv(SAMPLE_MESSY_VENDORS_ROWS),
+        payments_text: toTsv(SAMPLE_MESSY_PAYMENTS_ROWS),
+        cashflow_text: toTsv(SAMPLE_MESSY_CASHFLOW_ROWS),
+      };
+    },
+    async onboardParse(body) {
+      const decodeSlot = async (slot, fallbackRows) => {
+        if (slot && slot.xlsx_base64) return parseXlsxBase64(slot.xlsx_base64);
+        if (slot && slot.text && slot.text.trim()) {
+          const parsed = parseCsvOrTsvText(slot.text);
+          if (parsed.length) return parsed;
+        }
+        return fallbackRows;
+      };
+      const vRows = await decodeSlot(body.vendors, SAMPLE_MESSY_VENDORS_ROWS);
+      const pRows = await decodeSlot(body.payments, SAMPLE_MESSY_PAYMENTS_ROWS);
+      const cRows = await decodeSlot(body.cashflow, SAMPLE_MESSY_CASHFLOW_ROWS);
+      const normalized = normalizeMessyDatasetsClient(vRows, pRows, cRows, body.company_name);
+
+      const payeeCases = [];
+      for (const c of normalized.pending_cases) {
+        const ai = extractPayeeChangeLocal(c.incoming_email.raw_body, c.incoming_email.sender_email, c.old_master.account);
+        const gate = await evaluatePayeeGate(c, ai, {}, normalized.paid_invoices_ledger);
+        payeeCases.push({ case: c, ai_extraction: ai, gate });
+      }
+      const orders = normalized.export_orders.length ? normalized.export_orders : EXPORT_ORDERS;
+      const focusAi = extractExportDelayLocal(orders[0].email_snippet, orders[0].total_order_amt, orders[0].already_paid_amt, orders[0].orig_week);
+      const cashflowEval = await recalculate30DayCashflow({
+        fx_rate: 32.0,
+        apply_delays: true,
+        company_profile: normalized.company_profile,
+        weekly_outflows: normalized.weekly_outflows,
+        export_orders: orders,
+      });
+      return {
+        company_profile: normalized.company_profile,
+        paid_invoices_ledger: normalized.paid_invoices_ledger,
+        vendors_master: normalized.vendors_master,
+        payee_cases: payeeCases,
+        weekly_outflows: normalized.weekly_outflows,
+        export_orders: orders,
+        cashflow_eval: cashflowEval,
+        focus_order_ai: focusAi,
+        cleaning_report: normalized.cleaning_report,
+      };
     },
     async extractCashflow(body) {
       return {

@@ -34,6 +34,10 @@
         <span class="nav-tab-title">💰 30天發薪現金流</span>
         <span class="nav-pill pill-red" id="tabCashflowBadge">有缺口</span>
       </button>
+      <button type="button" class="nav-tab" id="tabOnboard" data-tab="onboard">
+        <span class="nav-tab-title">📂 匯入公司資料</span>
+        <span class="nav-pill pill-green" id="tabOnboardBadge">整理 Excel</span>
+      </button>
     </div>
   </nav>
 
@@ -76,6 +80,78 @@
       </div>
 
       <div class="card stack" id="cashflowBankCard"></div>
+    </section>
+
+    <!-- ================= TAB 3: DATA ONBOARDING (EXCEL / CSV AI ORGANIZER) ================= -->
+    <section id="panelOnboard" class="panel stack">
+      <div class="verdict-card verdict-green" style="background:#f0fdfa;border-color:#5eead4;">
+        <div class="verdict-meta">
+          <span class="verdict-amount">把散落的 Excel 與通訊錄丟進來，AI 自動幫你整理成整個儀表板</span>
+          <span class="nav-pill pill-green" id="onboardSourceBadge">目前：山海食品（預設）</span>
+        </div>
+        <p class="verdict-sub">支援上傳 <strong>.xlsx / .csv</strong> 或直接從 Excel 全選複製貼上。系統會自動辨識混雜欄位、換算民國年（115/11/25）與中文「萬」單位，再交給您確認生成畫面。</p>
+        <div class="verdict-actions">
+          <button type="button" class="btn btn-primary" id="btnLoadMessySample">⚡ 一鍵帶入「雜亂真實範例」試跑</button>
+          <a class="btn btn-outline" href="./sample_data/01_供應商通訊錄_雜亂版.xlsx" download>📥 下載範例通訊錄 (.xlsx)</a>
+          <a class="btn btn-outline" href="./sample_data/02_請款與已付紀錄_雜亂版.xlsx" download>📥 下載範例請款表 (.xlsx)</a>
+          <a class="btn btn-outline" href="./sample_data/03_外銷訂單與支出_雜亂版.xlsx" download>📥 下載範例現金流表 (.xlsx)</a>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <div class="space-between">
+          <label style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span>公司名稱：</span>
+            <input type="text" id="onboardCompanyName" value="海味鮮食品加工股份有限公司（Excel 匯入整理）" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-size:15px;min-width:280px;" />
+          </label>
+          <button type="button" class="btn btn-outline btn-sm" id="btnResetDefaultCompany">↩ 恢復預設山海食品</button>
+        </div>
+
+        <div class="onboard-grid">
+          <div class="slot-card stack">
+            <div class="space-between">
+              <h3>1. 供應商通訊錄</h3>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                📁 上傳 .xlsx / .csv
+                <input type="file" id="fileVendors" accept=".xlsx,.csv,.tsv,.txt" hidden />
+              </label>
+            </div>
+            <p class="subtext" id="statusVendors">可直接貼上 Excel 表格或上傳檔案（支援「廠商簡稱 / 舊帳戶 / 聯絡人跟電話」等混雜欄名）。</p>
+            <textarea id="txtVendors" class="slot-textarea" rows="6" placeholder="點上方「一鍵帶入雜亂真實範例」，或從 Excel 複製貼上到這裡..."></textarea>
+          </div>
+
+          <div class="slot-card stack">
+            <div class="space-between">
+              <h3>2. 已付與待付請款紀錄</h3>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                📁 上傳 .xlsx / .csv
+                <input type="file" id="filePayments" accept=".xlsx,.csv,.tsv,.txt" hidden />
+              </label>
+            </div>
+            <p class="subtext" id="statusPayments">AI 會自動把「已匯訖」拆進已付帳本防重複，並把「待付款」送去防呆把關。</p>
+            <textarea id="txtPayments" class="slot-textarea" rows="6" placeholder="支援混寫 18.5萬、NT$ 520,000、民國年 115/11/25..."></textarea>
+          </div>
+
+          <div class="slot-card stack">
+            <div class="space-between">
+              <h3>3. 外銷訂單與本月支出</h3>
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                📁 上傳 .xlsx / .csv
+                <input type="file" id="fileCashflow" accept=".xlsx,.csv,.tsv,.txt" hidden />
+              </label>
+            </div>
+            <p class="subtext" id="statusCashflow">自動整理期初活存、每週發薪／貨款支出，以及客戶延期外銷訂單。</p>
+            <textarea id="txtCashflow" class="slot-textarea" rows="6" placeholder="貼上活存、發薪日與美元訂單改期明細..."></textarea>
+          </div>
+        </div>
+
+        <div class="space-between">
+          <span class="subtext">有設定 Bedrock 金鑰時會優先用雲端語意對應欄位；無金鑰時自動使用本機智慧對映引擎。</span>
+          <button type="button" class="btn btn-primary" id="btnRunAiOrganize">🤖 交給 AI 整理這些雜亂資料</button>
+        </div>
+      </div>
+
+      <div id="onboardResultPane"></div>
     </section>
   </main>
 

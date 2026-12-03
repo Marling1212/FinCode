@@ -7,6 +7,7 @@ Run: python server.py [--port 8743]
 from __future__ import annotations
 
 import argparse
+import base64
 import copy
 import datetime as dt
 import json
@@ -16,7 +17,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
@@ -24,6 +25,14 @@ if str(BASE_DIR) not in sys.path:
 
 from core.bedrock_client import extract_export_delay_with_ai, extract_payee_change_with_ai
 from core.config import load_bedrock_config
+from core.data_onboarding import (
+    SAMPLE_MESSY_CASHFLOW_ROWS,
+    SAMPLE_MESSY_PAYMENTS_ROWS,
+    SAMPLE_MESSY_VENDORS_ROWS,
+    normalize_messy_datasets,
+    parse_csv_or_tsv_text,
+    parse_xlsx_bytes,
+)
 from core.deterministic_engine import evaluate_payee_gate, recalculate_30day_cashflow, sha256_canonical
 from core.mock_data import (
     CASHFLOW_SCENARIOS,
@@ -145,8 +154,23 @@ class CopilotHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, _build_bootstrap_payload())
             return
 
-        # Serve static assets
-        rel = "index.html" if path in ("/", "") else path.lstrip("/")
+        if path == "/api/onboard/sample":
+            def to_tsv(rows: list[list[Any]]) -> str:
+                return "\n".join("\t".join(str(c) for c in r) for r in rows)
+
+            self._send_json(
+                HTTPStatus.OK,
+                {
+                    "company_name": "海味鮮食品加工股份有限公司（Excel 匯入整理）",
+                    "vendors_text": to_tsv(SAMPLE_MESSY_VENDORS_ROWS),
+                    "payments_text": to_tsv(SAMPLE_MESSY_PAYMENTS_ROWS),
+                    "cashflow_text": to_tsv(SAMPLE_MESSY_CASHFLOW_ROWS),
+                },
+            )
+            return
+
+        # Serve static assets (unquote supports UTF-8 filenames like sample_data/*.xlsx)
+        rel = "index.html" if path in ("/", "") else unquote(path).lstrip("/")
         target = (STATIC_DIR / rel).resolve()
         if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
             self.send_error(HTTPStatus.NOT_FOUND, "File not found")
@@ -187,6 +211,10 @@ class CopilotHandler(BaseHTTPRequestHandler):
 
         if path == "/api/bank/handoff":
             self._handle_bank_handoff(body)
+            return
+
+        if path == "/api/onboard/parse":
+            self._handle_onboard_parse(body)
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {path}"})
@@ -238,7 +266,12 @@ class CopilotHandler(BaseHTTPRequestHandler):
             old_account=case_data["old_master"]["account"],
             use_cloud=use_cloud,
         )
-        gate_res = evaluate_payee_gate(case_data, ai_res, verification=body.get("verification") or {})
+        gate_res = evaluate_payee_gate(
+            case_data,
+            ai_res,
+            verification=body.get("verification") or {},
+            paid_invoices_ledger=body.get("paid_invoices_ledger"),
+        )
         self._send_json(
             HTTPStatus.OK,
             {
@@ -264,7 +297,12 @@ class CopilotHandler(BaseHTTPRequestHandler):
                 old_account=preset["old_master"]["account"],
                 use_cloud=False,
             )
-        gate_res = evaluate_payee_gate(case_data, ai_res, verification=body.get("verification") or {})
+        gate_res = evaluate_payee_gate(
+            case_data,
+            ai_res,
+            verification=body.get("verification") or {},
+            paid_invoices_ledger=body.get("paid_invoices_ledger"),
+        )
         self._send_json(HTTPStatus.OK, {"gate": gate_res})
 
     def _handle_cashflow_extract(self, body: dict[str, Any]) -> None:
@@ -290,9 +328,9 @@ class CopilotHandler(BaseHTTPRequestHandler):
         apply_delays = bool(body.get("apply_delays", sc["apply_delays"]))
         extra_delay_weeks = int(body.get("extra_delay_weeks", sc["extra_delay_weeks"]))
 
-        orders = copy.deepcopy(EXPORT_ORDERS)
+        orders = copy.deepcopy(body.get("export_orders") or EXPORT_ORDERS)
         focus_override = body.get("focus_order_override")
-        if isinstance(focus_override, dict):
+        if isinstance(focus_override, dict) and orders:
             if "total_order_amt" in focus_override:
                 orders[0]["total_order_amt"] = float(focus_override["total_order_amt"])
             if "already_paid_amt" in focus_override:
@@ -304,12 +342,14 @@ class CopilotHandler(BaseHTTPRequestHandler):
             if "currency" in focus_override:
                 orders[0]["currency"] = str(focus_override["currency"])
 
-        starting_cash = float(body.get("starting_cash_twd", COMPANY_PROFILE["starting_cash_twd"]))
-        profile = {**COMPANY_PROFILE, "starting_cash_twd": starting_cash}
+        base_profile = body.get("company_profile") or COMPANY_PROFILE
+        starting_cash = float(body.get("starting_cash_twd", base_profile["starting_cash_twd"]))
+        profile = {**base_profile, "starting_cash_twd": starting_cash}
+        outflows = body.get("weekly_outflows") or WEEKLY_OUTFLOWS
 
         res = recalculate_30day_cashflow(
             company_profile=profile,
-            weekly_outflows=WEEKLY_OUTFLOWS,
+            weekly_outflows=outflows,
             orders=orders,
             fx_rate=fx_rate,
             apply_delays=apply_delays,
@@ -336,6 +376,82 @@ class CopilotHandler(BaseHTTPRequestHandler):
         }
         ticket["receipt_sha256"] = sha256_canonical(ticket)
         self._send_json(HTTPStatus.OK, {"handoff_receipt": ticket})
+
+    def _decode_table_slot(self, slot: dict[str, Any] | None, fallback_rows: list[list[Any]]) -> list[list[str]]:
+        if not slot:
+            return [[str(c) for c in r] for r in fallback_rows]
+        if slot.get("xlsx_base64"):
+            raw_bytes = base64.b64decode(slot["xlsx_base64"])
+            return parse_xlsx_bytes(raw_bytes)
+        if slot.get("text"):
+            parsed = parse_csv_or_tsv_text(str(slot["text"]))
+            if parsed:
+                return parsed
+        return [[str(c) for c in r] for r in fallback_rows]
+
+    def _handle_onboard_parse(self, body: dict[str, Any]) -> None:
+        try:
+            vendor_rows = self._decode_table_slot(body.get("vendors"), SAMPLE_MESSY_VENDORS_ROWS)
+            payment_rows = self._decode_table_slot(body.get("payments"), SAMPLE_MESSY_PAYMENTS_ROWS)
+            cashflow_rows = self._decode_table_slot(body.get("cashflow"), SAMPLE_MESSY_CASHFLOW_ROWS)
+        except Exception as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"檔案解析失敗：{exc}"})
+            return
+
+        use_cloud = bool(body.get("use_cloud_ai", True))
+        company_name = str(body.get("company_name") or "海味鮮食品加工股份有限公司（Excel 匯入整理）")
+        normalized = normalize_messy_datasets(
+            vendor_rows=vendor_rows,
+            payment_rows=payment_rows,
+            cashflow_rows=cashflow_rows,
+            company_name=company_name,
+            use_cloud_ai=use_cloud,
+        )
+
+        ledger = normalized["paid_invoices_ledger"]
+        evaluated_cases = []
+        for case in normalized["pending_cases"]:
+            ai_res = extract_payee_change_with_ai(
+                raw_email=case["incoming_email"]["raw_body"],
+                sender_email=case["incoming_email"]["sender_email"],
+                old_account=case["old_master"]["account"],
+                use_cloud=False,
+            )
+            gate_res = evaluate_payee_gate(case, ai_res, verification={}, paid_invoices_ledger=ledger)
+            evaluated_cases.append({"case": case, "ai_extraction": ai_res, "gate": gate_res})
+
+        orders = normalized["export_orders"] or EXPORT_ORDERS
+        focus_order = orders[0]
+        focus_ai = extract_export_delay_with_ai(
+            raw_email=focus_order["email_snippet"],
+            default_total=focus_order["total_order_amt"],
+            default_paid=focus_order["already_paid_amt"],
+            default_orig_week=focus_order["orig_week"],
+            use_cloud=False,
+        )
+        cashflow_eval = recalculate_30day_cashflow(
+            company_profile=normalized["company_profile"],
+            weekly_outflows=normalized["weekly_outflows"],
+            orders=orders,
+            fx_rate=32.0,
+            apply_delays=True,
+            ai_extraction_meta=focus_ai,
+        )
+
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "company_profile": normalized["company_profile"],
+                "paid_invoices_ledger": ledger,
+                "vendors_master": normalized["vendors_master"],
+                "payee_cases": evaluated_cases,
+                "weekly_outflows": normalized["weekly_outflows"],
+                "export_orders": orders,
+                "cashflow_eval": cashflow_eval,
+                "focus_order_ai": focus_ai,
+                "cleaning_report": normalized["cleaning_report"],
+            },
+        )
 
 
 def main() -> None:

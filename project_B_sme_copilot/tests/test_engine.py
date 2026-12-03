@@ -12,6 +12,16 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from core.bedrock_client import RateLimiter, extract_export_delay_with_ai, extract_payee_change_with_ai
+from core.data_onboarding import (
+    SAMPLE_MESSY_CASHFLOW_ROWS,
+    SAMPLE_MESSY_PAYMENTS_ROWS,
+    SAMPLE_MESSY_VENDORS_ROWS,
+    generate_xlsx_bytes,
+    normalize_messy_datasets,
+    normalize_roc_or_ad_date,
+    normalize_twd_amount,
+    parse_xlsx_bytes,
+)
 from core.deterministic_engine import (
     compute_char_diff,
     evaluate_payee_gate,
@@ -265,6 +275,47 @@ class RateLimiterTests(unittest.TestCase):
     def test_char_diff_detects_single_char(self) -> None:
         segs = compute_char_diff("004-123456789012", "004-123456789013")
         self.assertTrue(any(s["type"] == "changed" and s["old"] == "2" and s["new"] == "3" for s in segs))
+
+
+class DataOnboardingTests(unittest.TestCase):
+    def test_xlsx_roundtrip_and_taiwan_formats(self) -> None:
+        self.assertEqual(normalize_twd_amount("19.8萬"), 198000)
+        self.assertEqual(normalize_twd_amount("NT$ 1,280,000"), 1280000)
+        self.assertEqual(normalize_roc_or_ad_date("115/11/25"), "2026-11-25")
+
+        xlsx_bytes = generate_xlsx_bytes(SAMPLE_MESSY_VENDORS_ROWS)
+        parsed_rows = parse_xlsx_bytes(xlsx_bytes)
+        self.assertEqual(len(parsed_rows), len(SAMPLE_MESSY_VENDORS_ROWS))
+        self.assertEqual(parsed_rows[1][0], "海港冷凍水產")
+
+    def test_messy_datasets_normalization_and_cross_risk_detection(self) -> None:
+        norm = normalize_messy_datasets(
+            [[str(c) for c in r] for r in SAMPLE_MESSY_VENDORS_ROWS],
+            [[str(c) for c in r] for r in SAMPLE_MESSY_PAYMENTS_ROWS],
+            [[str(c) for c in r] for r in SAMPLE_MESSY_CASHFLOW_ROWS],
+            use_cloud_ai=False,
+        )
+        self.assertIn("INV-1126-A", norm["paid_invoices_ledger"])
+        self.assertEqual(norm["paid_invoices_ledger"]["INV-1126-A"]["paid_date"], "2026-11-25")
+        self.assertEqual(norm["company_profile"]["starting_cash_twd"], 1500000)
+
+        # Verify parsed pending cases trigger account_change, duplicate_invoice, amount_spike, missing_acceptance
+        ledger = norm["paid_invoices_ledger"]
+        risk_types = []
+        for case in norm["pending_cases"]:
+            ai = extract_payee_change_with_ai(
+                case["incoming_email"]["raw_body"],
+                case["incoming_email"]["sender_email"],
+                case["old_master"]["account"],
+                use_cloud=False,
+            )
+            gate = evaluate_payee_gate(case, ai, paid_invoices_ledger=ledger)
+            risk_types.append(gate["primary_risk_type"])
+
+        self.assertIn("account_change", risk_types)
+        self.assertIn("duplicate_invoice", risk_types)
+        self.assertIn("amount_spike", risk_types)
+        self.assertIn("missing_acceptance", risk_types)
 
 
 if __name__ == "__main__":

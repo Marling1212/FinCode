@@ -26,6 +26,13 @@
     cashflowEval: null,
     selectedBankOptions: ["HN_WORKING_CAPITAL_BRIDGE", "HN_FX_ADVISORY"],
     handoffReceipt: null,
+    // Imported messy-data state (overrides default mock dataset when applied)
+    customLedger: null,
+    customProfile: null,
+    customOutflows: null,
+    customOrders: null,
+    onboardDraft: null,
+    uploadedXlsx: { vendors: null, payments: null, cashflow: null },
   };
 
   const $ = (id) => document.getElementById(id);
@@ -68,6 +75,7 @@
       if (url === "./api/cashflow/extract") return eng.extractCashflow(body);
       if (url === "./api/cashflow/recalculate") return eng.recalculateCashflow(body);
       if (url === "./api/bank/handoff") return eng.bankHandoff(body);
+      if (url === "./api/onboard/parse") return eng.onboardParse(body);
       throw new Error("Unknown route: " + url);
     }
     const resp = await fetch(url, {
@@ -416,6 +424,7 @@
         case: item.case,
         ai_extraction: item.ai_extraction,
         verification: ver,
+        paid_invoices_ledger: state.customLedger || undefined,
       });
       item.gate = res.gate;
       renderPayee();
@@ -603,7 +612,9 @@
 
     // Right Card: Interactive Order Adjustment
     const fo = state.focusOverride;
-    const emailTxt = fo.email_snippet || state.bootstrap.export_orders[0].email_snippet;
+    const ordersSrc = state.customOrders || state.bootstrap.export_orders;
+    const focusOrder = ordersSrc[0] || {};
+    const emailTxt = fo.email_snippet || focusOrder.email_snippet || "";
     const remUsd = Math.max(0, Number(fo.total_order_amt) - Number(fo.already_paid_amt));
 
     $("cashflowOrderCard").innerHTML =
@@ -723,10 +734,134 @@
       extra_delay_weeks: sc.extra_delay_weeks,
       focus_order_override: state.focusOverride,
       ai_extraction_meta: state.focusOverride.ai_meta,
+      company_profile: state.customProfile || undefined,
+      weekly_outflows: state.customOutflows || undefined,
+      export_orders: state.customOrders || undefined,
     });
     state.cashflowEval = res.cashflow;
     renderCashflow();
     updateHeaderAndTabs();
+  }
+
+  function switchTab(tab) {
+    state.activeTab = tab;
+    $("tabPayee").classList.toggle("active", tab === "payee");
+    $("tabCashflow").classList.toggle("active", tab === "cashflow");
+    $("tabOnboard").classList.toggle("active", tab === "onboard");
+    $("panelPayee").classList.toggle("active", tab === "payee");
+    $("panelCashflow").classList.toggle("active", tab === "cashflow");
+    $("panelOnboard").classList.toggle("active", tab === "onboard");
+  }
+
+  function renderOnboardResult() {
+    const pane = $("onboardResultPane");
+    const draft = state.onboardDraft;
+    if (!draft) {
+      pane.innerHTML = "";
+      return;
+    }
+    const rep = draft.cleaning_report;
+    const isAudit = state.lens === "audit";
+
+    const mapRows = [
+      ["供應商通訊錄", rep.mapped_columns.vendors],
+      ["已付與請款表", rep.mapped_columns.payments],
+      ["現金流與訂單", rep.mapped_columns.cashflow],
+    ]
+      .map(
+        ([title, obj]) =>
+          `<tr><td><strong>${esc(title)}</strong></td><td>${Object.entries(obj || {})
+            .map(([k, v]) => `<span class="nav-pill pill-green" style="margin:2px;display:inline-block;">${esc(v)} → ${esc(k)}</span>`)
+            .join(" ")}</td></tr>`
+      )
+      .join("");
+
+    const previewItems = draft.payee_cases
+      .map((it) => {
+        const b = statusBadge(it);
+        return `<li><strong>${esc(it.case.supplier_name)}</strong>（${fmtTwd(it.case.payment_amount_twd)}）— <span class="nav-pill ${b.cls}">${esc(b.text)}</span></li>`;
+      })
+      .join("");
+
+    pane.innerHTML =
+      `<div class="verdict-card verdict-green stack">` +
+      `  <div class="verdict-meta">` +
+      `    <span class="verdict-amount">✅ AI 整理完成：${esc(draft.company_profile.company_name)}</span>` +
+      `    <span class="nav-pill pill-green">${esc(rep.ai_mapper_provider)}</span>` +
+      `  </div>` +
+      `  <p class="verdict-headline">${esc(rep.plain_summary)}</p>` +
+      `  <ul style="margin:0;padding-left:20px;">${previewItems}</ul>` +
+      `  <div class="verdict-actions">` +
+      `    <button type="button" class="btn btn-green" id="btnApplyOnboardedData">✨ 套用到網站，重新生成整個儀表板</button>` +
+      `    <button type="button" class="btn btn-outline" id="btnDownloadCleanedJson">下載整理後乾淨 JSON</button>` +
+      `  </div>` +
+      `  <details class="clean-details" ${isAudit ? "open" : ""}>` +
+      `    <summary>查看 AI 自動辨識的欄位對應關係</summary>` +
+      `    <table class="data-table" style="margin-top:10px;"><thead><tr><th>資料來源</th><th>自動對應欄位</th></tr></thead><tbody>${mapRows}</tbody></table>` +
+      `  </details>` +
+      `</div>`;
+
+    $("btnDownloadCleanedJson").addEventListener("click", () => {
+      downloadJson("HuaNan-Cleaned-Company-Data.json", draft);
+    });
+
+    $("btnApplyOnboardedData").addEventListener("click", () => {
+      state.customProfile = draft.company_profile;
+      state.customLedger = draft.paid_invoices_ledger;
+      state.customOutflows = draft.weekly_outflows;
+      state.customOrders = draft.export_orders;
+      state.bootstrap.company_profile = draft.company_profile;
+      state.bootstrap.export_orders = draft.export_orders;
+      state.payeeItems = draft.payee_cases;
+      state.selectedPayeeId = draft.payee_cases[0] ? draft.payee_cases[0].case.id : null;
+      state.verifications = {};
+      state.releasedIds = {};
+      state.handoffReceipt = null;
+      state.cashflowEval = draft.cashflow_eval;
+      if (draft.export_orders[0]) {
+        state.focusOverride = {
+          total_order_amt: draft.export_orders[0].total_order_amt,
+          already_paid_amt: draft.export_orders[0].already_paid_amt,
+          new_week: draft.export_orders[0].new_week,
+          orig_week: draft.export_orders[0].orig_week,
+          email_snippet: draft.export_orders[0].email_snippet,
+          ai_meta: draft.focus_order_ai,
+          confirmed: true,
+        };
+      }
+      $("onboardSourceBadge").textContent = `目前：${draft.company_profile.short_name}（已套用匯入資料）`;
+      $("tabOnboardBadge").textContent = "已套用自訂";
+      updateHeaderAndTabs();
+      renderPayee();
+      renderCashflow();
+      switchTab("payee");
+    });
+  }
+
+  function bindFileUpload(inputId, textareaId, statusId, slotKey) {
+    $(inputId).addEventListener("change", (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const isXlsx = file.name.toLowerCase().endsWith(".xlsx");
+      const reader = new FileReader();
+      if (isXlsx) {
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          const b64 = dataUrl.includes(",") ? dataUrl.split(",", 2)[1] : dataUrl;
+          state.uploadedXlsx[slotKey] = { filename: file.name, xlsx_base64: b64 };
+          $(statusId).textContent = `✅ 已選擇 Excel 檔：${file.name}（點下方「交給 AI 整理」即自動解析）`;
+          $(textareaId).value = `[已載入 Excel 檔案：${file.name}]`;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        reader.onload = () => {
+          state.uploadedXlsx[slotKey] = null;
+          $(textareaId).value = String(reader.result || "");
+          $(statusId).textContent = `✅ 已讀入文字檔：${file.name}`;
+        };
+        reader.readAsText(file, "utf-8");
+      }
+    });
   }
 
   /* ==================== GLOBAL & MODAL BINDINGS ==================== */
@@ -736,6 +871,7 @@
       updateHeaderAndTabs();
       renderPayee();
       renderCashflow();
+      renderOnboardResult();
     });
 
     $("btnLensAudit").addEventListener("click", () => {
@@ -743,6 +879,7 @@
       updateHeaderAndTabs();
       renderPayee();
       renderCashflow();
+      renderOnboardResult();
     });
 
     $("useCloudAiToggle").addEventListener("change", () => {
@@ -751,13 +888,72 @@
 
     document.querySelectorAll(".nav-tab").forEach((tabBtn) => {
       tabBtn.addEventListener("click", () => {
-        const tab = tabBtn.getAttribute("data-tab");
-        state.activeTab = tab;
-        $("tabPayee").classList.toggle("active", tab === "payee");
-        $("tabCashflow").classList.toggle("active", tab === "cashflow");
-        $("panelPayee").classList.toggle("active", tab === "payee");
-        $("panelCashflow").classList.toggle("active", tab === "cashflow");
+        switchTab(tabBtn.getAttribute("data-tab"));
       });
+    });
+
+    bindFileUpload("fileVendors", "txtVendors", "statusVendors", "vendors");
+    bindFileUpload("filePayments", "txtPayments", "statusPayments", "payments");
+    bindFileUpload("fileCashflow", "txtCashflow", "statusCashflow", "cashflow");
+
+    $("btnLoadMessySample").addEventListener("click", async () => {
+      let sample = null;
+      if (state.staticMode) {
+        sample = await window.BizGuardOfflineEngine.getOnboardSample();
+      } else {
+        const resp = await fetch("./api/onboard/sample");
+        sample = await resp.json();
+      }
+      state.uploadedXlsx = { vendors: null, payments: null, cashflow: null };
+      $("onboardCompanyName").value = sample.company_name;
+      $("txtVendors").value = sample.vendors_text;
+      $("txtPayments").value = sample.payments_text;
+      $("txtCashflow").value = sample.cashflow_text;
+      $("statusVendors").textContent = "✅ 已填入雜亂供應商通訊錄範例（含電話混雜與「萬」字單位）";
+      $("statusPayments").textContent = "✅ 已填入雜亂請款紀錄範例（含民國年 115/11/25 與重複發票）";
+      $("statusCashflow").textContent = "✅ 已填入雜亂活存、發薪支出與改期外銷訂單";
+    });
+
+    $("btnRunAiOrganize").addEventListener("click", async () => {
+      const btn = $("btnRunAiOrganize");
+      btn.disabled = true;
+      btn.textContent = "🤖 AI 正在整理欄位與換算格式...";
+      try {
+        const makeSlot = (slotKey, textId) => {
+          if (state.uploadedXlsx[slotKey]) return { xlsx_base64: state.uploadedXlsx[slotKey].xlsx_base64 };
+          return { text: $(textId).value };
+        };
+        const res = await postJson("./api/onboard/parse", {
+          company_name: $("onboardCompanyName").value,
+          vendors: makeSlot("vendors", "txtVendors"),
+          payments: makeSlot("payments", "txtPayments"),
+          cashflow: makeSlot("cashflow", "txtCashflow"),
+          use_cloud_ai: state.useCloudAi,
+        });
+        state.onboardDraft = res;
+        renderOnboardResult();
+      } catch (err) {
+        alert("整理失敗：" + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🤖 交給 AI 整理這些雜亂資料";
+      }
+    });
+
+    $("btnResetDefaultCompany").addEventListener("click", async () => {
+      state.customProfile = null;
+      state.customLedger = null;
+      state.customOutflows = null;
+      state.customOrders = null;
+      state.onboardDraft = null;
+      state.verifications = {};
+      state.releasedIds = {};
+      state.handoffReceipt = null;
+      $("onboardSourceBadge").textContent = "目前：山海食品（預設）";
+      $("tabOnboardBadge").textContent = "整理 Excel";
+      renderOnboardResult();
+      await loadBootstrapData();
+      switchTab("payee");
     });
 
     $("openCustomPayeeBtn").addEventListener("click", () => $("customPayeeModal").classList.remove("hidden"));
@@ -818,6 +1014,7 @@
           sender_email: $("custSenderEmail").value,
           raw_body: $("custRawBody").value,
           use_cloud_ai: state.useCloudAi,
+          paid_invoices_ledger: state.customLedger || undefined,
         });
         state.payeeItems.unshift(res);
         state.selectedPayeeId = res.case.id;
@@ -876,7 +1073,7 @@
     });
   }
 
-  async function init() {
+  async function loadBootstrapData() {
     let data = null;
     try {
       const resp = await fetch("./api/bootstrap");
@@ -899,14 +1096,24 @@
     state.selectedPayeeId = state.payeeItems[0].case.id;
     state.cashflowScenarios = data.cashflow_scenarios;
     state.cashflowEval = data.default_cashflow_eval;
-    state.focusOverride.email_snippet = data.export_orders[0].email_snippet;
-    state.focusOverride.ai_meta = data.focus_order_ai;
+    state.focusOverride = {
+      total_order_amt: data.export_orders[0].total_order_amt,
+      already_paid_amt: data.export_orders[0].already_paid_amt,
+      new_week: data.export_orders[0].new_week,
+      orig_week: data.export_orders[0].orig_week,
+      email_snippet: data.export_orders[0].email_snippet,
+      ai_meta: data.focus_order_ai,
+      confirmed: false,
+    };
     state.useCloudAi = Boolean(data.bedrock_status.cloud_configured);
-
-    bindGlobalEvents();
     updateHeaderAndTabs();
     renderPayee();
     renderCashflow();
+  }
+
+  async function init() {
+    bindGlobalEvents();
+    await loadBootstrapData();
   }
 
   init().catch((err) => {
