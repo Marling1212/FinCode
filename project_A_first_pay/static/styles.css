@@ -1072,3 +1072,218 @@ body {
   border-radius: 10px;
   font-size: 13px;
 }
+
+
+/* Three-Direction Comparison Styles */
+.starter-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.starter-btn {
+  text-align: left;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.starter-btn:hover {
+  border-color: var(--navy);
+  background: #ffffff;
+}
+
+.chat-messages {
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 170px;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.chat-bubble {
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  max-width: 90%;
+  line-height: 1.5;
+}
+
+.chat-bubble.ai {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  align-self: flex-start;
+  color: var(--text);
+}
+
+.chat-bubble.user {
+  background: var(--navy);
+  color: #ffffff;
+  align-self: flex-end;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input-row input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.empty-hint {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  background: var(--card-soft);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.mini-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mini-kpi {
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.mini-kpi strong {
+  display: block;
+  font-size: 18px;
+  color: var(--navy);
+  margin-top: 2px;
+}
+
+/* Direction 2: Bank-Connected */
+.bank-hero-card {
+  margin-bottom: 16px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8f5ef 100%);
+}
+
+.bank-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.bank-balance-label {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.bank-balance-val {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.bank-ai-callout {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--emerald-bg);
+  color: var(--emerald);
+  border: 1px solid #b7dfd2;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.upload-label {
+  cursor: pointer;
+}
+
+.tx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tx-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.tx-cat {
+  font-size: 11px;
+  color: var(--muted);
+  display: block;
+}
+
+.tx-amt.pos {
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+.tx-amt.neg {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Direction 3: Sliders */
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.slider-head strong {
+  color: var(--navy);
+  font-size: 15px;
+}
+
+.intent-chip.active {
+  border-color: var(--accent);
+  background: #fff7f4;
+}
+
+.auth-shared {
+  margin-top: 20px;
+  border-top: 4px solid var(--accent);
+}

@@ -279,9 +279,69 @@ window.FirstPayFallback = (function () {
     };
   }
 
+  function parseChatMessage(text, prevInput) {
+    const raw = String(text || "").trim();
+    const base = Object.assign(
+      { income: 0, fixed: 0, savings: 25000, days: 16, goalText: "" },
+      prevInput || {}
+    );
+
+    // Extract numbers with context keywords
+    const incomeMatch = raw.match(/(?:月薪|薪水|入帳|生活費|賺)[^\d]*(\d+(?:\.\d+)?)\s*(萬)?/);
+    const fixedMatch = raw.match(/(?:房租|租金|固定支出|學貸|支出)[^\d]*(\d+(?:\.\d+)?)\s*(萬)?/);
+    const savingsMatch = raw.match(/(?:存款|有存|手邊|戶頭)[^\d]*(\d+(?:\.\d+)?)\s*(萬)?/);
+    const daysMatch = raw.match(/(\d+)\s*天/);
+
+    const toNum = (m) => {
+      if (!m) return null;
+      const v = Number(m[1]);
+      return m[2] ? Math.round(v * 10000) : Math.round(v);
+    };
+
+    const inc = toNum(incomeMatch);
+    const fix = toNum(fixedMatch);
+    const sav = toNum(savingsMatch);
+
+    if (inc !== null) base.income = inc;
+    if (fix !== null) base.fixed = fix;
+    if (sav !== null) base.savings = sav;
+    if (daysMatch) base.days = Math.max(1, Math.min(31, Number(daysMatch[1])));
+
+    // Fallback: if user just wrote numbers without keywords
+    if (inc === null && fix === null) {
+      const nums = (raw.match(/\d[\d,]*/g) || []).map((x) => Number(x.replace(/,/g, ""))).filter((n) => n >= 500);
+      if (nums.length >= 1 && base.income === 0) base.income = nums[0];
+      if (nums.length >= 2 && base.fixed === 0) base.fixed = nums[1];
+      if (nums.length >= 3) base.savings = nums[2];
+    }
+
+    if (base.income === 0) {
+      if (/薪水|畢業|新鮮人/.test(raw)) base.income = 42000;
+      else base.income = 12000;
+    }
+    if (base.fixed === 0 && /薪水|畢業|新鮮人/.test(raw)) {
+      base.fixed = 16000;
+    }
+
+    base.goalText = raw;
+
+    let reply = "";
+    if (base.income >= 30000) {
+      reply = `收到！我幫你以每月入帳 ${fmtNtd(base.income)}、固定支出 ${fmtNtd(base.fixed)}、存款 ${fmtNtd(base.savings)} 先算好安全水位與可定期定額空間，右邊卡片已經更新。`;
+    } else {
+      reply = `沒問題！以生活費 ${fmtNtd(base.income)}、固定支出 ${fmtNtd(base.fixed)}、距離下次入帳 ${base.days} 天來看，我已經幫你算出每日安心可花金額在右邊卡片。`;
+    }
+    if (fix === null && !/房租|固定/.test(raw)) {
+      reply += "（如果你有房租或固定扣款，也可以直接跟我說，我馬上重算！）";
+    }
+
+    return { input: base, reply };
+  }
+
   return {
     fmtNtd,
     analyzeFinances,
+    parseChatMessage,
     getSampleInput,
     getDefaultMemories,
     getAuthorizationFields,

@@ -6,8 +6,10 @@
 
   const state = {
     view: "customer", // 'customer' | 'rm'
-    isSample: false,
-    analysis: null,
+    dir: "chat", // 'chat' | 'bank' | 'slider'
+    chatInputState: { income: 0, fixed: 0, savings: 25000, days: 16, goalText: "" },
+    bankPreset: "salary",
+    analysis: fb.analyzeFinances(fb.getSampleInput()),
     memories: [],
     authorizationFields: [],
     selectedFieldIds: new Set(),
@@ -22,76 +24,57 @@
     document.getElementById("btn-view-rm").classList.toggle("active", viewName === "rm");
   }
 
-  function showInputStep() {
-    document.getElementById("panel-input").classList.remove("hidden");
-    document.getElementById("panel-result").classList.add("hidden");
+  function setDirection(dir) {
+    state.dir = dir;
+    document.getElementById("dir-chat").classList.toggle("hidden", dir !== "chat");
+    document.getElementById("dir-bank").classList.toggle("hidden", dir !== "bank");
+    document.getElementById("dir-slider").classList.toggle("hidden", dir !== "slider");
+
+    document.querySelectorAll(".step-pill").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.dir === dir);
+    });
+
+    if (dir === "bank") {
+      renderBankPreset(state.bankPreset);
+    } else if (dir === "slider") {
+      refreshSliders();
+    }
   }
 
-  function showResultStep() {
-    document.getElementById("panel-input").classList.add("hidden");
-    document.getElementById("panel-result").classList.remove("hidden");
-  }
-
-  function runAnalysisFromInput(inputData, isSample) {
-    state.isSample = Boolean(isSample);
-    const analysis = fb.analyzeFinances(inputData);
+  function syncSharedAuthFromAnalysis(analysis) {
     state.analysis = analysis;
     state.memories = fb.getDefaultMemories(analysis);
     state.authorizationFields = fb.getAuthorizationFields(analysis);
     state.selectedFieldIds = new Set(
       state.authorizationFields.filter((f) => f.default_checked).map((f) => f.id)
     );
-
-    renderAnalysisResult();
-    renderRiskExplanation(state.dcaRisk);
     renderMemories();
     renderAuthFields();
     renderRMView();
-    showResultStep();
   }
 
-  function renderAnalysisResult() {
-    const a = state.analysis;
-    if (!a) return;
-
-    const badge = document.getElementById("result-mode-badge");
-    badge.textContent = state.isSample ? "範例資料預覽（可隨時修改為你的數字）" : "你的專屬財務分析";
-    document.getElementById("result-input-summary").textContent =
-      `入帳 ${fmtNtd(a.inputs.income)} · 固定支出 ${fmtNtd(a.inputs.fixed)} · 存款 ${fmtNtd(a.inputs.savings)}`;
-
-    document.getElementById("res-disposable").textContent = fmtNtd(a.kpis.disposable);
-    document.getElementById("res-daily-meta").textContent =
-      `距離下次入帳 ${a.inputs.days} 天 · 每日安心可花約 ${fmtNtd(a.kpis.dailySafe)}`;
-
-    const safety = a.buckets.safety;
-    document.getElementById("res-safety-pct").textContent = `${safety.pct}%`;
-    document.getElementById("res-safety-detail").textContent =
-      `已備妥 ${fmtNtd(safety.allocated)} / 目標 ${fmtNtd(safety.target)}`;
-
-    document.getElementById("res-dca").textContent = fmtNtd(a.kpis.recommendedDca);
-
-    // Buckets bars
+  function renderBucketListHtml(buckets) {
     const bars = [
       {
-        label: safety.name,
-        val: `${fmtNtd(safety.allocated)} / ${fmtNtd(safety.target)}`,
-        pct: safety.pct,
+        label: buckets.safety.name,
+        val: `${fmtNtd(buckets.safety.allocated)} / ${fmtNtd(buckets.safety.target)}`,
+        pct: buckets.safety.pct,
       },
       {
-        label: a.buckets.near.name,
+        label: buckets.near.name,
         val:
-          a.buckets.near.target > 0
-            ? `${fmtNtd(a.buckets.near.allocated)} / ${fmtNtd(a.buckets.near.target)}`
-            : fmtNtd(a.buckets.near.allocated),
-        pct: a.buckets.near.pct,
+          buckets.near.target > 0
+            ? `${fmtNtd(buckets.near.allocated)} / ${fmtNtd(buckets.near.target)}`
+            : fmtNtd(buckets.near.allocated),
+        pct: buckets.near.pct,
       },
       {
-        label: a.buckets.spare.name,
-        val: fmtNtd(a.buckets.spare.allocated),
-        pct: a.buckets.spare.pct,
+        label: buckets.spare.name,
+        val: fmtNtd(buckets.spare.allocated),
+        pct: buckets.spare.pct,
       },
     ];
-    document.getElementById("res-buckets-bars").innerHTML = bars
+    return bars
       .map(
         (item) => `
           <div>
@@ -106,31 +89,139 @@
         `
       )
       .join("");
-
-    document.getElementById("res-audit-list").innerHTML = a.auditSteps
-      .map((s) => `<li>${s}</li>`)
-      .join("");
-
-    document.getElementById("res-insights-list").innerHTML = a.insights
-      .map((s) => `<li>${s}</li>`)
-      .join("");
-
-    const expBox = document.getElementById("res-expense-summary");
-    if (a.parsedExpenses && a.parsedExpenses.items.length > 0) {
-      expBox.classList.remove("hidden");
-      expBox.innerHTML =
-        `<strong>已自動歸類你的 ${a.parsedExpenses.items.length} 筆明細：</strong>` +
-        `固定支出 ${fmtNtd(a.parsedExpenses.fixed)}、日常花費 ${fmtNtd(a.parsedExpenses.living)}。`;
-    } else {
-      expBox.classList.add("hidden");
-      expBox.innerHTML = "";
-    }
   }
 
-  function renderRiskExplanation(risk) {
-    if (!risk) return;
-    document.getElementById("risk-title").textContent = risk.title;
-    document.getElementById("risk-items").innerHTML = risk.items
+  // ==================== 方向 1：對話優先 ====================
+  function appendChatBubble(role, text) {
+    const box = document.getElementById("chat-messages");
+    const div = document.createElement("div");
+    div.className = `chat-bubble ${role}`;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function handleChatMessage(text) {
+    const clean = String(text || "").trim();
+    if (!clean) return;
+    appendChatBubble("user", clean);
+
+    const parsed = fb.parseChatMessage(clean, state.chatInputState);
+    state.chatInputState = parsed.input;
+    const analysis = fb.analyzeFinances(parsed.input);
+    syncSharedAuthFromAnalysis(analysis);
+
+    appendChatBubble("ai", parsed.reply);
+
+    document.getElementById("chat-empty-hint").classList.add("hidden");
+    document.getElementById("chat-live-card").classList.remove("hidden");
+    document.getElementById("chat-status-tag").textContent = "已依你的對話即時生成";
+    document.getElementById("chat-daily").textContent = fmtNtd(analysis.kpis.dailySafe);
+    document.getElementById("chat-safety").textContent = `${analysis.buckets.safety.pct}%`;
+    document.getElementById("chat-dca").textContent = fmtNtd(analysis.kpis.recommendedDca);
+    document.getElementById("chat-insights").innerHTML = analysis.insights.map((s) => `<li>${s}</li>`).join("");
+    document.getElementById("chat-audit").innerHTML = analysis.auditSteps.map((s) => `<li>${s}</li>`).join("");
+  }
+
+  // ==================== 方向 2：銀行帳戶視角 ====================
+  const BANK_PRESETS = {
+    salary: {
+      input: {
+        income: 42000,
+        fixed: 16000,
+        savings: 68000,
+        days: 16,
+        goalText: "剛領第一份薪水，想開始定期定額",
+      },
+      callout:
+        "💡 <strong>AI 主動提醒：</strong>偵測到本月薪資 NT$42,000 已入帳！扣除固定扣款與 3 個月保命錢後，每月還有 NT$5,000 可安全投入長期規劃。",
+      tx: [
+        { name: "科技公司薪資轉帳", cat: "薪轉入帳", amt: "+NT$42,000", pos: true },
+        { name: "房租自動轉帳", cat: "固定支出", amt: "-NT$14,000", pos: false },
+        { name: "電信費與悠遊卡自動加值", cat: "固定支出", amt: "-NT$2,000", pos: false },
+        { name: "超商／餐飲消費", cat: "日常花費", amt: "-NT$4,850", pos: false },
+      ],
+    },
+    allowance: {
+      input: {
+        income: 12000,
+        fixed: 4500,
+        savings: 18000,
+        days: 16,
+        goalText: "月底前生活費控管與小額儲蓄",
+      },
+      callout:
+        "💡 <strong>AI 主動提醒：</strong>距離下次入帳還有 16 天，扣除固定支出後每天可安心花 NT$256，建議先把「未來儲蓄」留起來。",
+      tx: [
+        { name: "家庭生活費轉入", cat: "入帳", amt: "+NT$12,000", pos: true },
+        { name: "校外分租房租", cat: "固定支出", amt: "-NT$4,500", pos: false },
+        { name: "學餐與咖啡", cat: "日常花費", amt: "-NT$2,400", pos: false },
+        { name: "書局與生活採買", cat: "日常花費", amt: "-NT$1,000", pos: false },
+      ],
+    },
+  };
+
+  function renderBankPreset(key) {
+    state.bankPreset = key;
+    const preset = BANK_PRESETS[key];
+    document.querySelectorAll("[data-bank-preset]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.bankPreset === key);
+    });
+
+    const analysis = fb.analyzeFinances(preset.input);
+    syncSharedAuthFromAnalysis(analysis);
+
+    document.getElementById("bank-balance").textContent = fmtNtd(preset.input.savings);
+    document.getElementById("bank-ai-callout").innerHTML = preset.callout;
+    document.getElementById("bank-tx-list").innerHTML = preset.tx
+      .map(
+        (t) => `
+          <div class="tx-row">
+            <div>
+              <strong>${t.name}</strong>
+              <span class="tx-cat">${t.cat}</span>
+            </div>
+            <span class="tx-amt ${t.pos ? "pos" : "neg"}">${t.amt}</span>
+          </div>
+        `
+      )
+      .join("");
+    document.getElementById("bank-buckets").innerHTML = renderBucketListHtml(analysis.buckets);
+    document.getElementById("bank-audit").innerHTML = analysis.auditSteps.map((s) => `<li>${s}</li>`).join("");
+  }
+
+  // ==================== 方向 3：情境卡片＋滑桿 ====================
+  const SLIDER_PRESETS = {
+    survive: { income: 12000, fixed: 4000, savings: 16000, days: 16, goal: "撐到下次領錢" },
+    goal: { income: 36000, fixed: 13000, savings: 42000, days: 18, goal: "半年內存 20,000 搬家押金" },
+    dca: { income: 42000, fixed: 16000, savings: 68000, days: 16, goal: "開始每月小額定期定額" },
+  };
+  let activeSliderGoal = "撐到下次領錢";
+
+  function refreshSliders() {
+    const income = Number(document.getElementById("sl-income").value) || 0;
+    const fixed = Number(document.getElementById("sl-fixed").value) || 0;
+    const savings = Number(document.getElementById("sl-savings").value) || 0;
+    const days = Number(document.getElementById("sl-days").value) || 16;
+
+    document.getElementById("sl-val-income").textContent = fmtNtd(income);
+    document.getElementById("sl-val-fixed").textContent = fmtNtd(fixed);
+    document.getElementById("sl-val-savings").textContent = fmtNtd(savings);
+    document.getElementById("sl-val-days").textContent = `${days} 天`;
+
+    const analysis = fb.analyzeFinances({ income, fixed, savings, days, goalText: activeSliderGoal });
+    syncSharedAuthFromAnalysis(analysis);
+
+    document.getElementById("sl-res-daily").textContent = fmtNtd(analysis.kpis.dailySafe);
+    document.getElementById("sl-res-safety").textContent = `${analysis.buckets.safety.pct}%`;
+    document.getElementById("sl-res-dca").textContent = fmtNtd(analysis.kpis.recommendedDca);
+    document.getElementById("sl-buckets").innerHTML = renderBucketListHtml(analysis.buckets);
+    document.getElementById("sl-insights").innerHTML = analysis.insights.map((s) => `<li>${s}</li>`).join("");
+  }
+
+  // ==================== 共用：授權摘要與 RM View ====================
+  function renderSharedRisk() {
+    document.getElementById("shared-risk-items").innerHTML = state.dcaRisk.items
       .map(
         (it) => `
           <div class="risk-item">
@@ -140,7 +231,6 @@
         `
       )
       .join("");
-    document.getElementById("risk-compliance").textContent = risk.compliance_note;
   }
 
   function renderMemories() {
@@ -203,9 +293,8 @@
 
   function renderAuthFields() {
     const wrap = document.getElementById("auth-fields-list");
-    const total = state.authorizationFields.length;
-    const count = state.selectedFieldIds.size;
-    document.getElementById("auth-count-badge").textContent = `已授權 ${count} / ${total} 項`;
+    document.getElementById("auth-count-badge").textContent =
+      `已授權 ${state.selectedFieldIds.size} / ${state.authorizationFields.length} 項`;
 
     wrap.innerHTML = state.authorizationFields
       .map((f) => {
@@ -245,39 +334,26 @@
       `客戶已授權 ${authorizedItems.length} 項需求欄位（未授權 ${withheldLabels.length} 項）。`;
 
     const itemsWrap = document.getElementById("rm-authorized-items");
-    if (authorizedItems.length === 0) {
-      itemsWrap.innerHTML = `<p class="muted">客戶目前尚未授權任何欄位，請先於個人端完成分析並勾選授權。</p>`;
-    } else {
-      itemsWrap.innerHTML = authorizedItems
-        .map(
-          (item) => `
-            <div class="rm-item-card">
-              <div class="rm-item-label">${item.label}</div>
-              <div class="rm-item-val">${item.value}</div>
-              <div class="small muted">授權用途：${item.purpose}</div>
-            </div>
-          `
-        )
-        .join("");
-    }
+    itemsWrap.innerHTML =
+      authorizedItems.length === 0
+        ? `<p class="muted">客戶目前未授權任何欄位。</p>`
+        : authorizedItems
+            .map(
+              (item) => `
+                <div class="rm-item-card">
+                  <div class="rm-item-label">${item.label}</div>
+                  <div class="rm-item-val">${item.value}</div>
+                  <div class="small muted">授權用途：${item.purpose}</div>
+                </div>
+              `
+            )
+            .join("");
 
-    const questions = [];
-    if (state.selectedFieldIds.has("safety_status")) {
-      questions.push("確認客戶 3 個月保命錢水位與急用彈性，再討論正式扣款日。");
-    }
-    if (state.selectedFieldIds.has("user_goal")) {
-      questions.push("與客戶確認短期用錢目標時程，避免誤投入長期波動商品。");
-    }
-    if (state.selectedFieldIds.has("risk_understood")) {
-      questions.push("客戶已閱讀白話波動與費用說明，可直接進入華南正式 KYC 與適合度評估。");
-    }
-    if (questions.length === 0) {
-      questions.push("客戶僅授權少量資訊，請依華南正式流程重新訪談需求與 KYC。");
-    }
-
-    document.getElementById("rm-questions-list").innerHTML = questions
-      .map((q) => `<li>${q}</li>`)
-      .join("");
+    const questions = [
+      "確認客戶 3 個月保命錢水位與急用彈性，再討論正式扣款日。",
+      "客戶已閱讀白話波動與費用說明，可直接進入華南正式 KYC 與適合度評估。",
+    ];
+    document.getElementById("rm-questions-list").innerHTML = questions.map((q) => `<li>${q}</li>`).join("");
 
     document.getElementById("rm-withheld-list").textContent =
       withheldLabels.length > 0
@@ -295,54 +371,84 @@
       setView("rm");
     });
 
-    document.getElementById("in-csv-file").addEventListener("change", (e) => {
+    document.querySelectorAll(".step-pill").forEach((btn) => {
+      btn.addEventListener("click", () => setDirection(btn.dataset.dir));
+    });
+
+    // 方向 1 events
+    document.querySelectorAll(".starter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => handleChatMessage(btn.dataset.prompt));
+    });
+    document.getElementById("chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chat-input");
+      handleChatMessage(input.value);
+      input.value = "";
+    });
+
+    // 方向 2 events
+    document.querySelectorAll("[data-bank-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => renderBankPreset(btn.dataset.bankPreset));
+    });
+    document.getElementById("bank-csv-upload").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        document.getElementById("in-expenses").value = String(reader.result || "").trim();
+        const analysis = fb.analyzeFinances({
+          income: 42000,
+          fixed: 0,
+          savings: 68000,
+          days: 16,
+          expenseText: String(reader.result || ""),
+        });
+        syncSharedAuthFromAnalysis(analysis);
+        document.getElementById("bank-ai-callout").innerHTML =
+          `💡 <strong>已匯入你的 CSV 明細：</strong>系統自動歸類固定支出 ${fmtNtd(analysis.inputs.fixed)}，每日可安心花 ${fmtNtd(analysis.kpis.dailySafe)}。`;
+        document.getElementById("bank-buckets").innerHTML = renderBucketListHtml(analysis.buckets);
+        document.getElementById("bank-audit").innerHTML = analysis.auditSteps.map((s) => `<li>${s}</li>`).join("");
       };
       reader.readAsText(file, "UTF-8");
     });
 
-    document.getElementById("analyze-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      runAnalysisFromInput(
-        {
-          income: document.getElementById("in-income").value,
-          fixed: document.getElementById("in-fixed").value,
-          savings: document.getElementById("in-savings").value,
-          days: document.getElementById("in-days").value,
-          expenseText: document.getElementById("in-expenses").value,
-          goalText: document.getElementById("in-goal").value,
-        },
-        false
-      );
+    // 方向 3 events
+    document.querySelectorAll("[data-slider-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-slider-preset]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = SLIDER_PRESETS[btn.dataset.sliderPreset];
+        if (!p) return;
+        activeSliderGoal = p.goal;
+        document.getElementById("sl-income").value = p.income;
+        document.getElementById("sl-fixed").value = p.fixed;
+        document.getElementById("sl-savings").value = p.savings;
+        document.getElementById("sl-days").value = p.days;
+        refreshSliders();
+      });
+    });
+    ["sl-income", "sl-fixed", "sl-savings", "sl-days"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", refreshSliders);
     });
 
-    document.getElementById("btn-load-sample").addEventListener("click", () => {
-      const s = fb.getSampleInput();
-      document.getElementById("in-income").value = s.income;
-      document.getElementById("in-fixed").value = s.fixed;
-      document.getElementById("in-savings").value = s.savings;
-      document.getElementById("in-days").value = s.days;
-      document.getElementById("in-expenses").value = s.expenseText;
-      document.getElementById("in-goal").value = s.goalText;
-      runAnalysisFromInput(s, true);
+    // 共用授權區塊
+    document.querySelectorAll(".btn-open-auth").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sec = document.getElementById("shared-auth-section");
+        sec.classList.remove("hidden");
+        sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
     });
-
-    document.getElementById("btn-edit-inputs").addEventListener("click", showInputStep);
-
+    document.getElementById("btn-close-auth").addEventListener("click", () => {
+      document.getElementById("shared-auth-section").classList.add("hidden");
+    });
     document.getElementById("btn-submit-auth").addEventListener("click", () => {
       renderRMView();
       setView("rm");
     });
-
-    document.getElementById("btn-rm-back-customer").addEventListener("click", () => {
-      setView("customer");
-    });
+    document.getElementById("btn-rm-back-customer").addEventListener("click", () => setView("customer"));
   }
 
+  renderSharedRisk();
+  syncSharedAuthFromAnalysis(state.analysis);
   bindEvents();
-  renderRMView();
 })();
