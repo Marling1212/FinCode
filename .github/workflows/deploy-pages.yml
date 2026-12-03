@@ -1,9 +1,10 @@
-name: Sync Static Copilot to gh-pages
+name: Sync Project A & Project B to gh-pages
 
 on:
   push:
     branches: ["main"]
     paths:
+      - "project_A_first_pay/static/**"
       - "project_B_sme_copilot/static/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
@@ -17,12 +18,22 @@ jobs:
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Push static directory to gh-pages
+      - name: Build combined gh-pages bundle (B at / and A at /first-pay/)
         run: |
+          rm -rf /tmp/gh-pages-dist
+          mkdir -p /tmp/gh-pages-dist/first-pay
+          cp -r project_B_sme_copilot/static/. /tmp/gh-pages-dist/
+          cp -r project_A_first_pay/static/. /tmp/gh-pages-dist/first-pay/
+          touch /tmp/gh-pages-dist/.nojekyll
+
+      - name: Push combined bundle to gh-pages
+        run: |
+          cd /tmp/gh-pages-dist
+          git init -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git subtree split --prefix project_B_sme_copilot/static -b gh-pages-sync
-          git push origin gh-pages-sync:gh-pages --force
+          git add -A
+          git commit -m "deploy: sync project_B (/) and project_A (/first-pay/)"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin gh-pages
