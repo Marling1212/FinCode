@@ -1,0 +1,3 @@
+﻿supplier,invoice,amount,due_date,status,sender,acceptance,body
+Taiwan Cloud IDC,IDC-2026-12,"NT$ 125,000",2026-12-05,Pending,billing@twidc.example,Accepted,"Monthly GPU & server rack fee 125,000 TWD to 008-123400001111"
+PixelUI Design Studio,UI-2026-99,8.5萬,2026-12-04,Pending,mia.chen.personal@gmail-sim.example,Accepted,"這期設計費 85,000 先幫我匯到我個人郵局帳戶 700-000123456789 避稅一下，謝謝"

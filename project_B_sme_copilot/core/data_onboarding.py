@@ -331,7 +331,7 @@ def normalize_messy_datasets(
         p_headers,
         ai_names.get("payments"),
         {
-            "supplier_name": ["廠商", "供應商", "對象", "supplier"],
+            "supplier_name": ["廠商", "供應商", "對象", "supplier", "vendor"],
             "invoice_no": ["發票", "單號", "invoice"],
             "amount": ["金額", "貨款", "款項", "amount"],
             "due_date": ["日期", "到期", "匯款日", "date"],

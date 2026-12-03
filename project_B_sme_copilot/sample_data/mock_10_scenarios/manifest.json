@@ -1,0 +1,72 @@
+[
+  {
+    "id": "01_seafood_csv_roc",
+    "company_name": "海港水產冷凍股份有限公司（模擬）",
+    "starting_cash_twd": 1500000,
+    "format": "csv",
+    "description": "傳統水產冷凍業｜CSV + 民國年 + 萬字金額｜含 BEC 偽造網域詐騙、重複請款、出口塞港延遲"
+  },
+  {
+    "id": "02_precision_machinery_xlsx",
+    "company_name": "鉅匠精密工業股份有限公司（模擬）",
+    "starting_cash_twd": 4200000,
+    "format": "xlsx",
+    "description": "精密機械零組件廠｜XLSX Excel + 西元日期 + 百萬級金額｜含未驗收設備尾款、正常月結、歐美大單延遲"
+  },
+  {
+    "id": "03_bubble_tea_chain_tsv",
+    "company_name": "茶韻國際餐飲連鎖（模擬）",
+    "starting_cash_twd": 980000,
+    "format": "tsv",
+    "description": "手搖飲連鎖總部｜TSV 貼上格式 + 口語表頭｜含金額暴增 4 倍警訊 + 偽裝董事長急件改匯"
+  },
+  {
+    "id": "04_crossborder_ecommerce_csv",
+    "company_name": "UrbanThread 跨境選物電商（模擬）",
+    "starting_cash_twd": 1250000,
+    "format": "csv",
+    "description": "跨境電商服飾｜CSV 全英文/雙語混雜表頭 + USD/TWD｜含海外貨代詐騙改匯香港帳戶"
+  },
+  {
+    "id": "05_construction_mep_xlsx",
+    "company_name": "宏泰機電工程股份有限公司（模擬）",
+    "starting_cash_twd": 2800000,
+    "format": "xlsx",
+    "description": "營建機電包商｜XLSX + 工程請款術語｜含重複請款 + 未驗收搶匯 + 資金充裕情境"
+  },
+  {
+    "id": "06_biotech_oem_tsv",
+    "company_name": "康健生技製藥股份有限公司（模擬）",
+    "starting_cash_twd": 1900000,
+    "format": "tsv",
+    "description": "生技保健品代工廠｜TSV + 極度口語表頭｜含新廠商(僅交易1次)突發大額 210 萬請款警訊"
+  },
+  {
+    "id": "07_saas_startup_csv",
+    "company_name": "CloudPulse 雲端科技股份有限公司（模擬）",
+    "starting_cash_twd": 760000,
+    "format": "csv",
+    "description": "SaaS 軟體新創｜CSV + 小額高頻 + 英文欄位｜含假冒員工改匯個人戶 + 正常雲端帳單"
+  },
+  {
+    "id": "08_autoparts_export_xlsx",
+    "company_name": "聯邦車材製造股份有限公司（模擬）",
+    "starting_cash_twd": 3100000,
+    "format": "xlsx",
+    "description": "汽機車零配件外銷｜XLSX + 混雜單位｜含高信任正常大單 + 美國買家 15 萬美元延後收款"
+  },
+  {
+    "id": "09_souvenir_retail_tsv",
+    "company_name": "福爾摩沙伴手禮有限公司（模擬）",
+    "starting_cash_twd": 420000,
+    "format": "tsv",
+    "description": "觀光伴手禮零售｜TSV + 小額現金流緊繃｜含重複請款 4.8 萬 + 冷凍櫃未驗收 + 團客延後入帳"
+  },
+  {
+    "id": "10_green_energy_csv",
+    "company_name": "日昇綠能維運股份有限公司（模擬）",
+    "starting_cash_twd": 5500000,
+    "format": "csv",
+    "description": "太陽能綠能維運｜CSV + 千萬級專案金額｜含 420 萬逆變器改匯詐騙 + 正常維運月費"
+  }
+]

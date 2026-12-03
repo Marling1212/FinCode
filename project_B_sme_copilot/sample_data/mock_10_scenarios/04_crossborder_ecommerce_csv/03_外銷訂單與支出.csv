@@ -1,0 +1,5 @@
+﻿Type,Counterparty,Currency,Total,Deposit,Orig Week,New Week,Note
+Starting Cash,HuaNan TWD Main,TWD,"1,250,000",0,W1,W1,Current balance
+Fixed Outflow,Meta & Google Ads,TWD,"650,000",0,W1,W1,Q4 peak ads
+Fixed Outflow,Team Payroll,TWD,"980,000",0,W3,W3,Monthly payroll
+Export AR,Shopify US Payout,USD,"62,000",0,W2,W3,Payment gateway hold 1 week

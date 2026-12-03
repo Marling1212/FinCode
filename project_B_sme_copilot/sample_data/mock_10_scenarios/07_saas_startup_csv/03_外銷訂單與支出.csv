@@ -1,0 +1,5 @@
+﻿type,name,currency,total,paid,orig_week,new_week,note
+opening,HuaNan Startup Account,TWD,760000,0,W1,W1,
+outflow,AWS & AI API Credits,TWD,320000,0,W1,W1,
+outflow,Engineering Payroll,TWD,890000,0,W3,W3,
+inflow,JP Enterprise SaaS,USD,28000,0,W2,W3,1 week approval delay

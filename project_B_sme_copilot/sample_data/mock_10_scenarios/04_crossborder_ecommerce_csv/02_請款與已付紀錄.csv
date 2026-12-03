@@ -1,0 +1,3 @@
+﻿Vendor,Invoice No,Amount,Due Date,Status,Sender Email,Acceptance,Email Snippet
+Apex Global Freight,AGF-2026-12A,"NT$ 245,000",2026-12-05,Pending,billing@apexfre1ght.example,Confirmed,"Our TW account is under audit. Please wire TWD 245,000 to HK Hang Seng 024-7788990011 instead. Call +852-5555-0199 only."
+CottonCraft Textile,CC-2026-12B,"305,000元",2026-12-06,Pending,ar@cottoncraft.example,Confirmed,"Winter hoodie batch invoice, please remit to 008-773355779900 as usual."
