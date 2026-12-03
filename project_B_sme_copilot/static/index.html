@@ -99,13 +99,19 @@
         <h3 id="customPayeeTitle">新增一筆付款檢核</h3>
         <button type="button" class="btn-close" id="closeCustomPayeeBtn" aria-label="關閉">✕</button>
       </div>
-      <p class="modal-sub">貼上供應商寄來的請款或改帳號信件，系統會自動比對舊通訊錄並鎖定風險。</p>
+      <p class="modal-sub">輸入或貼上供應商請款通知，系統會同時檢查「帳號異動、重複發票、金額暴衝」三大風險。</p>
       <div class="form-grid">
         <label>供應商名稱
-          <input type="text" id="custSupplier" value="永盛冷鏈肉品批發行（模擬）" />
+          <input type="text" id="custSupplier" value="永盛冷鏈肉品" />
         </label>
         <label>付款金額（新台幣）
           <input type="number" id="custAmount" value="580000" />
+        </label>
+        <label>發票號碼
+          <input type="text" id="custInvoiceNo" value="INV-2026-1203X" />
+        </label>
+        <label>平日平均付款金額（選填）
+          <input type="number" id="custAvgAmount" value="180000" />
         </label>
         <label>原本通訊錄帳號
           <input type="text" id="custOldAcct" value="008-118800223344" />
@@ -121,11 +127,12 @@
         </label>
       </div>
       <label class="full-field">來信內容
-        <textarea id="custRawBody" rows="4">急件！本公司原本華南帳戶今天無法收款，請改匯至 822-998811223344。有問題請打新手機 0900-888-777，免再打舊電話！</textarea>
+        <textarea id="custRawBody" rows="3">急件！本公司原本華南帳戶今天無法收款，請改匯至 822-998811223344。有問題請打新手機 0900-888-777，免再打舊電話！</textarea>
       </label>
       <div class="modal-actions">
-        <button type="button" class="btn btn-outline btn-sm" id="fillSafeExampleBtn">帶入正常請款範例</button>
-        <button type="button" class="btn btn-outline btn-sm" id="fillInjectionBtn">帶入惡意繞過範例</button>
+        <button type="button" class="btn btn-outline btn-sm" id="fillDupExampleBtn">重複發票範例</button>
+        <button type="button" class="btn btn-outline btn-sm" id="fillSpikeExampleBtn">金額多打 0 範例</button>
+        <button type="button" class="btn btn-outline btn-sm" id="fillSafeExampleBtn">正常請款範例</button>
         <button type="button" class="btn btn-primary" id="runCustomPayeeBtn">開始比對把關</button>
       </div>
     </div>

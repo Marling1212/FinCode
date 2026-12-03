@@ -217,9 +217,12 @@ class CopilotHandler(BaseHTTPRequestHandler):
                 "risk_category": "custom",
                 "supplier_name": str(body.get("supplier_name", "自訂測試供應商（模擬）")),
                 "past_payment_count": int(body.get("past_payment_count", 10)),
+                "avg_historical_amount_twd": int(body.get("avg_historical_amount_twd", 0)),
                 "payment_amount_twd": int(body.get("payment_amount_twd", 350000)),
                 "invoice_no": str(body.get("invoice_no", "INV-CUSTOM-01")),
                 "due_date": str(body.get("due_date", "2026-12-05")),
+                "acceptance_required": bool(body.get("acceptance_required", False)),
+                "acceptance_signed": bool(body.get("acceptance_signed", True)),
                 "old_master": old_master,
                 "incoming_email": {
                     "sender_email": str(body.get("sender_email", "unknown@sender-sim.example")),

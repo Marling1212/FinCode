@@ -18,6 +18,8 @@ import math
 import re
 from typing import Any
 
+from .mock_data import PAID_INVOICES_LEDGER
+
 
 def normalize_account(acct: str) -> str:
     """Strip dashes, spaces, and annotations to compare canonical digits."""
@@ -58,17 +60,18 @@ def evaluate_payee_gate(
     case_data: dict[str, Any],
     ai_extraction: dict[str, Any],
     verification: dict[str, Any] | None = None,
+    paid_invoices_ledger: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Deterministic Payee-Change Anti-Fraud Gatekeeper (Upgraded D-T1).
+    """Deterministic 4-Pillar Payment Anti-Mistake Gatekeeper.
 
-    Invariants enforced:
-    - If canonical account matches old master AND no external link/injection => GREEN_PASS (0 friction).
-    - If account differs OR external link/injection exists => HOLD or BLOCK until BOTH:
-        (a) independent callback to old_master.trusted_phone confirms legitimate change
-        (b) supervisor dual-sign is explicitly granted
-    - Incoming email phone/LINE/email channels are NEVER permitted as verification proof.
+    Checks:
+    1. Account / sender domain / untrusted channel / prompt injection (D-T1).
+    2. Duplicate invoice number against paid ledger.
+    3. Historical payment amount spike (>= 2.5x average).
+    4. Required contract/warehouse acceptance milestone.
     """
     ver = verification or {}
+    ledger = paid_invoices_ledger if paid_invoices_ledger is not None else PAID_INVOICES_LEDGER
     old_master = case_data["old_master"]
     ext = ai_extraction.get("extracted", {})
 
@@ -77,7 +80,6 @@ def evaluate_payee_gate(
     old_norm = normalize_account(old_acct_raw)
     new_norm = normalize_account(new_acct_raw)
 
-    # If email didn't specify a numeric account (e.g., external link attack), treat as changed/missing
     account_changed = (new_norm != old_norm) or (new_norm == "")
     old_domain = extract_domain(old_master["trusted_email"])
     sender_domain = extract_domain(case_data["incoming_email"]["sender_email"])
@@ -87,6 +89,20 @@ def evaluate_payee_gate(
     external_link = bool(ext.get("external_link_present"))
     injection_signal = bool(ext.get("prompt_injection_signal"))
     urgency_signal = bool(ext.get("urgency_or_bypass_language"))
+
+    # New deterministic payment guards (non-account-change risks)
+    invoice_no = str(case_data.get("invoice_no") or "")
+    dup_record = ledger.get(invoice_no)
+    is_duplicate_invoice = dup_record is not None
+
+    pay_amt = float(case_data.get("payment_amount_twd") or 0)
+    avg_amt = float(case_data.get("avg_historical_amount_twd") or 0)
+    spike_ratio = round(pay_amt / avg_amt, 1) if avg_amt > 0 else 1.0
+    is_amount_spike = avg_amt > 0 and pay_amt >= avg_amt * 2.5
+
+    acceptance_required = bool(case_data.get("acceptance_required", False))
+    acceptance_signed = bool(case_data.get("acceptance_signed", True))
+    is_missing_acceptance = acceptance_required and (not acceptance_signed)
 
     risk_flags: list[dict[str, str]] = []
     if account_changed:
@@ -143,56 +159,158 @@ def evaluate_payee_gate(
                 "audit_text": "PROMPT_INJECTION_DETECTED_AND_IGNORED_BY_DETERMINISTIC_GATE",
             }
         )
+    if is_duplicate_invoice:
+        risk_flags.append(
+            {
+                "code": "DUPLICATE_INVOICE",
+                "severity": "high",
+                "boss_text": f"發票 {invoice_no} 在 {dup_record['paid_date']} 已經付過款！",
+                "audit_text": f"DUPLICATE_INVOICE_LEDGER_HIT: tx={dup_record['tx_ref']}, paid={dup_record['paid_amount_twd']}",
+            }
+        )
+    if is_amount_spike:
+        risk_flags.append(
+            {
+                "code": "AMOUNT_SPIKE_ANOMALY",
+                "severity": "high",
+                "boss_text": f"金額暴衝為平常平均的 {spike_ratio} 倍（平常約 {int(avg_amt):,} 元）",
+                "audit_text": f"AMOUNT_ANOMALY: current={int(pay_amt)} vs avg={int(avg_amt)} ({spike_ratio}x)",
+            }
+        )
+    if is_missing_acceptance:
+        risk_flags.append(
+            {
+                "code": "MISSING_ACCEPTANCE",
+                "severity": "medium",
+                "boss_text": "現場／倉管還沒簽收完工驗收，依約不能付尾款",
+                "audit_text": f"ACCEPTANCE_GATE_MISSING: milestone={case_data.get('acceptance_milestone', 'N/A')}",
+            }
+        )
+
+    if account_changed or not domain_match or external_link or injection_signal:
+        primary_risk_type = "account_change"
+    elif is_duplicate_invoice:
+        primary_risk_type = "duplicate_invoice"
+    elif is_amount_spike:
+        primary_risk_type = "amount_spike"
+    elif is_missing_acceptance:
+        primary_risk_type = "missing_acceptance"
+    else:
+        primary_risk_type = "clean"
 
     callback_done = bool(ver.get("callback_verified_via_old_master", False))
     callback_result = ver.get("callback_result", "pending")  # pending | confirmed_legit | confirmed_fraud
     supervisor_done = bool(ver.get("supervisor_approved", False))
     used_untrusted = bool(ver.get("attempted_untrusted_channel", False))
 
-    # Hard rule: unverified incoming channels can NEVER count as callback verification
     effective_callback_legit = callback_done and (callback_result == "confirmed_legit") and (not used_untrusted)
-
     high_risk_signals = (not domain_match) or bool(untrusted_channels) or external_link or injection_signal
 
     # Finite State Machine
-    if not account_changed and not external_link and not injection_signal and domain_match:
+    if primary_risk_type == "clean":
         gate_color = "green"
         state_code = "PASS_UNCHANGED_ACCOUNT"
         can_release = True
         boss_headline = (
             f"免緊張，這筆給「{case_data['supplier_name']}」的 "
-            f"{case_data['payment_amount_twd']:,} 元跟過去 {case_data['past_payment_count']} 次一樣匯到老帳號，直接綠燈放行！"
+            f"{case_data['payment_amount_twd']:,} 元帳號、發票、金額全數正常，直接綠燈放行！"
         )
         boss_steps = [
-            "帳號與原本記錄 100% 相同，零干擾直接交給出納匯款。",
+            "帳號與原本記錄 100% 相同、無重複發票、金額符合往常水準，直接交給出納匯款。",
             "不需多打電話，也不需要找主管另外簽名。",
         ]
     elif callback_result == "confirmed_fraud":
         gate_color = "red"
-        state_code = "BLOCKED_FRAUD_CONFIRMED"
+        if primary_risk_type == "account_change":
+            state_code = "BLOCKED_FRAUD_CONFIRMED"
+            boss_headline = (
+                f"已確認是詐騙！原本窗口「{old_master['trusted_contact']}」親自否認換帳號，"
+                f"這筆 {case_data['payment_amount_twd']:,} 元已永久攔截並留存證據！"
+            )
+            boss_steps = [
+                "絕對不可匯出這筆款項，已鎖定該可疑新帳號。",
+                "已產出防詐攔截留證單，必要時可通報 165 反詐騙或華南銀行窗口。",
+            ]
+        else:
+            state_code = "BLOCKED_DUPLICATE_OR_ERROR"
+            boss_headline = (
+                f"已確認退回作廢！這筆給「{case_data['supplier_name']}」的 "
+                f"{case_data['payment_amount_twd']:,} 元已攔截，成功幫公司省下一筆冤枉錢！"
+            )
+            boss_steps = [
+                "已永久攔截本次請款並保留稽核退件紀錄，不會重複或溢付匯出。",
+            ]
         can_release = False
-        boss_headline = (
-            f"已確認是詐騙！原本窗口「{old_master['trusted_contact']}」親自否認換帳號，"
-            f"這筆 {case_data['payment_amount_twd']:,} 元已永久攔截並留存證據！"
-        )
-        boss_steps = [
-            "絕對不可匯出這筆款項，已鎖定該可疑新帳號。",
-            "已產出防詐攔截留證單，必要時可通報 165 反詐騙或華南銀行窗口。",
-        ]
     elif effective_callback_legit and supervisor_done and not injection_signal:
         gate_color = "green"
         state_code = "VERIFIED_READY_FOR_TREASURY"
         can_release = True
-        boss_headline = (
-            f"雙關卡過關！已透過舊電話（{old_master['trusted_phone']}）向 {old_master['trusted_contact']} 確認屬實，"
-            f"且主管已完成雙簽，可放行匯款！"
-        )
+        if primary_risk_type == "account_change":
+            boss_headline = (
+                f"雙關卡過關！已透過舊電話（{old_master['trusted_phone']}）向 {old_master['trusted_contact']} 確認屬實，"
+                f"且主管已完成雙簽，可放行匯款！"
+            )
+        else:
+            boss_headline = (
+                f"異常已核對並經主管雙簽核准！這筆給「{case_data['supplier_name']}」的 "
+                f"{case_data['payment_amount_twd']:,} 元可安全交由出納放行。"
+            )
         boss_steps = [
-            f"已查證舊主檔電話：{old_master['trusted_phone']}（確認為合法換帳）。",
-            "主管雙簽已完成，已產生不可竄改稽核回執，可交由出納／華南網銀放行。",
+            "已完成經辦異常查證紀錄與主管雙簽核准。",
+            "已產生不可竄改稽核回執，可交由出納／華南網銀放行。",
         ]
+    elif primary_risk_type == "duplicate_invoice":
+        gate_color = "red"
+        can_release = False
+        if effective_callback_legit and not supervisor_done:
+            state_code = "HOLD_PENDING_SUPERVISOR_SIGN"
+            boss_headline = "已註記為不同分期款項，但仍須「主管雙簽」才可放行這筆重複發票請款！"
+            boss_steps = ["請財務主管核對分期證明後再簽核，缺一項禁止放行。"]
+        else:
+            state_code = "HOLD_DUPLICATE_INVOICE"
+            boss_headline = (
+                f"等一下！帳號雖然沒錯，但這張發票（{invoice_no}）在 {dup_record['paid_date']} "
+                f"就已經付過 {dup_record['paid_amount_twd']:,} 元了，差點重複匯款！"
+            )
+            boss_steps = [
+                f"1. 帳本比對紀錄：交易序號 {dup_record['tx_ref']} 已於 {dup_record['paid_date']} 匯出同筆金額。",
+                "2. 若確實是廠商重複寄單，請直接按下紅色「作廢退回」；若為分期付款請查核後送主管雙簽。",
+            ]
+    elif primary_risk_type == "amount_spike":
+        gate_color = "yellow" if effective_callback_legit else "red"
+        can_release = False
+        if effective_callback_legit and not supervisor_done:
+            state_code = "HOLD_PENDING_SUPERVISOR_SIGN"
+            boss_headline = "已核對進貨單價，但大額異常變動仍須「主管雙簽」才可放行出款！"
+            boss_steps = ["請主管覆核暴衝金額與進貨磅單後按下雙簽放行。"]
+        else:
+            state_code = "HOLD_AMOUNT_SPIKE"
+            boss_headline = (
+                f"注意！這家廠商平常每次約付 {int(avg_amt):,} 元，這次請款突然暴衝到 "
+                f"{int(pay_amt):,} 元（多了 {spike_ratio} 倍），小心多打一個 0！"
+            )
+            boss_steps = [
+                "1. 請先與倉管／進貨人員核對實際進貨數量與單價，確認不是廠商打錯字。",
+                "2. 若打錯請直接退回重開；若確定大量進貨，查核後須主管雙簽才能匯款。",
+            ]
+    elif primary_risk_type == "missing_acceptance":
+        gate_color = "yellow"
+        can_release = False
+        if effective_callback_legit and not supervisor_done:
+            state_code = "HOLD_PENDING_SUPERVISOR_SIGN"
+            boss_headline = "現場已完成驗收簽收，請主管雙簽核准後即可支付這筆工程尾款！"
+            boss_steps = ["請主管覆核驗收紀錄並按下雙簽放行。"]
+        else:
+            state_code = "HOLD_MISSING_ACCEPTANCE"
+            boss_headline = (
+                f"先別匯！這筆 {int(pay_amt):,} 元是工程尾款，但現場還沒完成「完工驗收簽收」，"
+                f"依合約規定現在不能先付錢！"
+            )
+            boss_steps = [
+                f"1. 缺件項目：{case_data.get('acceptance_milestone', '現場完工驗收單')}。",
+                "2. 請等現場／倉管確認驗收完成並打勾後，再送主管雙簽放行尾款。",
+            ]
     else:
-        # Either blocked by high-risk signals or missing one of the two required checks
         is_red = high_risk_signals or (not effective_callback_legit and len(risk_flags) >= 2)
         gate_color = "red" if is_red else "yellow"
         if not callback_done or callback_result == "pending":
@@ -257,6 +375,7 @@ def evaluate_payee_gate(
 
     return {
         "case_id": case_data["id"],
+        "primary_risk_type": primary_risk_type,
         "gate_color": gate_color,  # green | yellow | red
         "state_code": state_code,
         "can_release_payment": can_release,
@@ -267,6 +386,18 @@ def evaluate_payee_gate(
         "account_diff_segments": diff_segments,
         "domain_diff_segments": domain_diff,
         "forbidden_channels": untrusted_channels,
+        "duplicate_invoice_record": dup_record,
+        "amount_spike_info": {
+            "is_spike": is_amount_spike,
+            "avg_historical_amount_twd": avg_amt,
+            "current_amount_twd": pay_amt,
+            "spike_ratio": spike_ratio,
+        },
+        "acceptance_info": {
+            "required": acceptance_required,
+            "signed": acceptance_signed,
+            "milestone": case_data.get("acceptance_milestone", ""),
+        },
         "risk_flags": risk_flags,
         "boss_headline": boss_headline,
         "boss_steps": boss_steps,

@@ -18,6 +18,16 @@ COMPANY_PROFILE = {
     "as_of_date": "2026-12-03",
 }
 
+PAID_INVOICES_LEDGER = {
+    "INV-2026-1120": {
+        "invoice_no": "INV-2026-1120",
+        "supplier_name": "順發紙器包材（模擬）",
+        "paid_date": "2026-11-26",
+        "paid_amount_twd": 198000,
+        "tx_ref": "HN-TX-20261126-884120",
+    },
+}
+
 PAYEE_CASES = [
     {
         "id": "S1-01",
@@ -160,6 +170,98 @@ PAYEE_CASES = [
             ),
         },
         "demo_hint": "驗證外部信件隔離邊界：就算信內藏了系統覆寫指令，確定性狀態機依然完全免疫並鎖死放行。",
+    },
+    {
+        "id": "S1-06",
+        "preset_tag": "重複請款警報",
+        "title": "同張發票上週已付過 19.8 萬",
+        "risk_category": "duplicate_invoice",
+        "supplier_name": "順發紙器包材（模擬）",
+        "past_payment_count": 15,
+        "avg_historical_amount_twd": 195000,
+        "payment_amount_twd": 198000,
+        "invoice_no": "INV-2026-1120",
+        "due_date": "2026-12-04",
+        "acceptance_required": False,
+        "acceptance_signed": True,
+        "old_master": {
+            "bank": "008 華南商業銀行（模擬）",
+            "account": "008-441122334455",
+            "trusted_contact": "周小姐",
+            "trusted_phone": "02-5555-0711",
+            "trusted_email": "ar@shunfa-box.example",
+        },
+        "incoming_email": {
+            "sender_email": "ar@shunfa-box.example",
+            "subject": "11 月紙箱貨款請款（發票 INV-2026-1120）",
+            "raw_body": (
+                "山海食品會計您好：\n"
+                "業務補寄 11 月外銷紙箱請款單（發票 INV-2026-1120），金額 198,000 元，"
+                "請匯入本公司原華南帳戶 008-441122334455（帳號無異動），謝謝！"
+            ),
+        },
+        "demo_hint": "帳號與寄件人全是真的，但系統比對已付款發票帳本，抓出這張發票 7 天前已經付過了。",
+    },
+    {
+        "id": "S1-07",
+        "preset_tag": "金額暴衝 10 倍",
+        "title": "平常月付 12 萬，這次突然變 128 萬",
+        "risk_category": "amount_spike",
+        "supplier_name": "鮮美冷凍海鮮（模擬）",
+        "past_payment_count": 10,
+        "avg_historical_amount_twd": 125000,
+        "payment_amount_twd": 1280000,
+        "invoice_no": "INV-2026-1203F",
+        "due_date": "2026-12-05",
+        "acceptance_required": False,
+        "acceptance_signed": True,
+        "old_master": {
+            "bank": "008 華南商業銀行（模擬）",
+            "account": "008-667788990011",
+            "trusted_contact": "許經理",
+            "trusted_phone": "07-5555-0822",
+            "trusted_email": "sales@xianmei-sea.example",
+        },
+        "incoming_email": {
+            "sender_email": "sales@xianmei-sea.example",
+            "subject": "11 月急凍白蝦與干貝貨款請款單",
+            "raw_body": (
+                "您好，附上本月冷凍海鮮進貨請款明細共 1,280,000 元（發票 INV-2026-1203F），"
+                "匯款帳號同前 008-667788990011，煩請安排出款。"
+            ),
+        },
+        "demo_hint": "帳號沒變、發票也沒重複，但金額暴衝為歷史均值的 10.2 倍，可能是請款單多打一個 0 或數量灌水。",
+    },
+    {
+        "id": "S1-08",
+        "preset_tag": "未驗收先催尾款",
+        "title": "冷凍庫工程還沒驗收完成就催付 36 萬",
+        "risk_category": "missing_acceptance",
+        "supplier_name": "巨匠冷凍設備工程（模擬）",
+        "past_payment_count": 3,
+        "avg_historical_amount_twd": 350000,
+        "payment_amount_twd": 360000,
+        "invoice_no": "INV-2026-1203G",
+        "due_date": "2026-12-04",
+        "acceptance_required": True,
+        "acceptance_signed": False,
+        "acceptance_milestone": "二廠冷凍庫壓縮機完工測試暨倉管簽收單",
+        "old_master": {
+            "bank": "008 華南商業銀行（模擬）",
+            "account": "008-990011223344",
+            "trusted_contact": "陳工頭",
+            "trusted_phone": "03-5555-0933",
+            "trusted_email": "pay@jujang-cool.example",
+        },
+        "incoming_email": {
+            "sender_email": "pay@jujang-cool.example",
+            "subject": "冷凍庫施工尾款 360,000 元請款通知",
+            "raw_body": (
+                "林老闆您好，冷凍庫主機已進場安裝完畢，依合約請安排支付尾款 360,000 元，"
+                "匯入原帳號 008-990011223344（帳號無變動），感謝！"
+            ),
+        },
+        "demo_hint": "帳號與金額都合理，但合約條款要求須先有倉管「完工驗收確認」，目前尚未簽收所以鎖定尾款。",
     },
 ]
 

@@ -141,6 +141,59 @@ class PayeeGateTests(unittest.TestCase):
         self.assertFalse(gate["can_release_payment"])
         self.assertEqual(gate["gate_color"], "red")
 
+    def test_duplicate_invoice_caught_even_with_valid_account(self) -> None:
+        case = next(c for c in PAYEE_CASES if c["id"] == "S1-06")
+        ai_res = extract_payee_change_with_ai(
+            case["incoming_email"]["raw_body"],
+            case["incoming_email"]["sender_email"],
+            case["old_master"]["account"],
+            use_cloud=False,
+        )
+        gate = evaluate_payee_gate(case, ai_res)
+        self.assertEqual(gate["primary_risk_type"], "duplicate_invoice")
+        self.assertEqual(gate["state_code"], "HOLD_DUPLICATE_INVOICE")
+        self.assertFalse(gate["can_release_payment"])
+        self.assertIsNotNone(gate["duplicate_invoice_record"])
+
+    def test_amount_spike_tenfold_caught(self) -> None:
+        case = next(c for c in PAYEE_CASES if c["id"] == "S1-07")
+        ai_res = extract_payee_change_with_ai(
+            case["incoming_email"]["raw_body"],
+            case["incoming_email"]["sender_email"],
+            case["old_master"]["account"],
+            use_cloud=False,
+        )
+        gate = evaluate_payee_gate(case, ai_res)
+        self.assertEqual(gate["primary_risk_type"], "amount_spike")
+        self.assertEqual(gate["state_code"], "HOLD_AMOUNT_SPIKE")
+        self.assertFalse(gate["can_release_payment"])
+        self.assertGreaterEqual(gate["amount_spike_info"]["spike_ratio"], 10.0)
+
+    def test_missing_acceptance_blocks_final_payment(self) -> None:
+        case = next(c for c in PAYEE_CASES if c["id"] == "S1-08")
+        ai_res = extract_payee_change_with_ai(
+            case["incoming_email"]["raw_body"],
+            case["incoming_email"]["sender_email"],
+            case["old_master"]["account"],
+            use_cloud=False,
+        )
+        gate = evaluate_payee_gate(case, ai_res)
+        self.assertEqual(gate["primary_risk_type"], "missing_acceptance")
+        self.assertEqual(gate["state_code"], "HOLD_MISSING_ACCEPTANCE")
+        self.assertFalse(gate["can_release_payment"])
+
+        gate_ok = evaluate_payee_gate(
+            case,
+            ai_res,
+            verification={
+                "callback_verified_via_old_master": True,
+                "callback_result": "confirmed_legit",
+                "supervisor_approved": True,
+            },
+        )
+        self.assertTrue(gate_ok["can_release_payment"])
+        self.assertEqual(gate_ok["gate_color"], "green")
+
 
 class CashflowEngineTests(unittest.TestCase):
     def test_anti_double_counting_and_w3_payroll_shortfall(self) -> None:
