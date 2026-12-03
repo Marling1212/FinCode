@@ -1,50 +1,28 @@
-name: Deploy to GitHub Pages
+name: Sync Static Copilot to gh-pages
 
 on:
   push:
     branches: ["main"]
     paths:
       - "project_B_sme_copilot/static/**"
-      - "project_A_first_pay/static/**"
-      - "prototypes/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
+  contents: write
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  sync-gh-pages:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v4
-
-      - name: Assemble static site
-        run: |
-          mkdir -p _site/project_a _site/prototypes
-          cp -r project_B_sme_copilot/static/. _site/
-          cp -r project_A_first_pay/static/. _site/project_a/
-          cp -r prototypes/. _site/prototypes/
-          touch _site/.nojekyll
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload static artifact
-        uses: actions/upload-pages-artifact@v3
         with:
-          path: "_site"
+          fetch-depth: 0
 
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Push static directory to gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git subtree split --prefix project_B_sme_copilot/static -b gh-pages-sync
+          git push origin gh-pages-sync:gh-pages --force
