@@ -32,24 +32,24 @@ export function renderWidget(widgetId, snapshot, actions) {
   const profile = snapshot.profile || {};
   const categories =
     (snapshot.dashboard?.mode_configs?.[snapshot.active_mode]?.categories) ||
-    profile.category_preferences || ["吃的", "穿的", "其他"];
+    profile.category_preferences || ["食", "衣", "住", "行"];
 
   switch (widgetId) {
     case "daily_budget": {
       const currency = forecast.currency || "TWD";
-      const remaining = forecast.today_remaining_budget ?? 0;
+      const monthlyAvail = forecast.available_balance ?? snapshot.budgets?.daily?.available_balance ?? 0;
       const recentTx = (snapshot.transactions || []).slice(0, 4);
       const selectedCat = actions.getSelectedCategory(categories[0]);
       return `
         <section class="card card-wide" data-widget="daily_budget">
           <div class="card-header">
-            <span class="card-title">極簡記帳 · 今日剩餘預算</span>
+            <span class="card-title">極簡記帳 · 本月生活費</span>
             <span class="badge">3 次操作內完成</span>
           </div>
-          <div class="big-number" style="color:${remaining < 0 ? "var(--danger)" : "var(--text)"}">
-            ${fmtMoney(remaining, currency)}
+          <div class="big-number" style="color:${monthlyAvail < 0 ? "var(--danger)" : "var(--text)"}">
+            ${fmtMoney(monthlyAvail, currency)}
           </div>
-          <div class="muted">今日已花 ${fmtMoney(forecast.today_spent || 0, currency)} ／ 每日可用額度 ${fmtMoney(forecast.daily_available_budget || 0, currency)}</div>
+          <div class="muted">本月生活費可動用餘額（記帳後即時扣除）</div>
           <form id="quickExpenseForm" class="stack" style="margin-top:12px;">
             <div style="display:flex;gap:8px;align-items:center;">
               <input id="quickAmountInput" type="number" min="1" step="1" placeholder="剛剛花了多少？（例如 120）" required style="flex:1;" />

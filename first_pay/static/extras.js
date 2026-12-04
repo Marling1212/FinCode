@@ -47,7 +47,6 @@ export function renderReviewsView(snapshot) {
         </div>
         <div class="stack">
           <div class="row-between"><span class="muted">今日花費</span><strong>${fmtMoney(d.total_expense || 0)}</strong></div>
-          <div class="row-between"><span class="muted">今日剩餘可用</span><strong>${fmtMoney(d.today_remaining_budget || 0)}</strong></div>
           <div class="row-between"><span class="muted">記帳筆數</span><span>${d.count || 0} 筆</span></div>
         </div>
       </section>

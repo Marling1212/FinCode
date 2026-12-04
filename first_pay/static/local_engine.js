@@ -30,17 +30,17 @@ const DEFAULT_MODE_CONFIGS = {
   daily: {
     mode: "daily",
     widgets: ["daily_budget", "cashflow_forecast", "agent_insight"],
-    categories: ["吃的", "穿的", "其他"],
+    categories: ["食", "衣", "住", "行"],
   },
   travel: {
     mode: "travel",
     widgets: ["travel_budget", "cashflow_forecast", "expense_categories", "daily_summary", "agent_insight"],
-    categories: ["吃的", "交通", "紀念品", "其他"],
+    categories: ["食", "衣", "住", "行"],
   },
   goal: {
     mode: "goal",
     widgets: ["goal_progress", "piggy_bank", "cashflow_forecast", "daily_budget", "agent_insight"],
-    categories: ["吃的", "穿的", "其他"],
+    categories: ["食", "衣", "住", "行"],
   },
   investment: {
     mode: "investment",
@@ -54,7 +54,7 @@ const DEFAULT_MODE_CONFIGS = {
       "learning_progress",
       "agent_insight",
     ],
-    categories: ["吃的", "穿的", "其他"],
+    categories: ["食", "衣", "住", "行"],
   },
 };
 
@@ -189,7 +189,7 @@ export function buildSeedState() {
       next_income_date: formatDate(addDays(today, 2)),
       budget_period: "monthly",
       budget_amount: 15000,
-      category_preferences: ["吃的", "穿的", "其他"],
+      category_preferences: ["食", "衣", "住", "行"],
       onboarding_answers: {
         life_priority: "把生活費管好，同時存錢準備比賽與旅行",
         money_habit: "習慣簡單記帳、看剩餘額度",
@@ -235,14 +235,14 @@ export function buildSeedState() {
       },
     ],
     transactions: [
-      { id: "tx_01", type: "expense", amount: 110, category: "吃的", note: "早餐蛋餅與豆漿", mode: "daily", timestamp: ts(6, "08:30:00"), source: "simulated" },
-      { id: "tx_02", type: "expense", amount: 260, category: "吃的", note: "晚餐便當與水果", mode: "daily", timestamp: ts(5, "19:10:00"), source: "simulated" },
-      { id: "tx_03", type: "expense", amount: 580, category: "穿的", note: "運動短袖", mode: "daily", timestamp: ts(4, "16:20:00"), source: "simulated" },
-      { id: "tx_04", type: "expense", amount: 180, category: "吃的", note: "能量飲與香蕉", mode: "daily", timestamp: ts(3, "14:00:00"), source: "simulated" },
-      { id: "tx_05", type: "expense", amount: 145, category: "吃的", note: "雞胸肉沙拉", mode: "daily", timestamp: ts(2, "12:15:00"), source: "simulated" },
+      { id: "tx_01", type: "expense", amount: 110, category: "食", note: "早餐蛋餅與豆漿", mode: "daily", timestamp: ts(6, "08:30:00"), source: "simulated" },
+      { id: "tx_02", type: "expense", amount: 260, category: "食", note: "晚餐便當與水果", mode: "daily", timestamp: ts(5, "19:10:00"), source: "simulated" },
+      { id: "tx_03", type: "expense", amount: 580, category: "衣", note: "運動短袖", mode: "daily", timestamp: ts(4, "16:20:00"), source: "simulated" },
+      { id: "tx_04", type: "expense", amount: 180, category: "食", note: "能量飲與香蕉", mode: "daily", timestamp: ts(3, "14:00:00"), source: "simulated" },
+      { id: "tx_05", type: "expense", amount: 145, category: "食", note: "雞胸肉沙拉", mode: "daily", timestamp: ts(2, "12:15:00"), source: "simulated" },
       { id: "tx_06", type: "expense", amount: 320, category: "其他", note: "網球拍握把布", mode: "daily", timestamp: ts(1, "17:40:00"), source: "simulated" },
-      { id: "tx_07", type: "expense", amount: 120, category: "吃的", note: "午餐麵食", mode: "daily", timestamp: ts(0, "12:10:00"), source: "simulated" },
-      { id: "tx_08", type: "expense", amount: 4200, category: "吃的", note: "築地海鮮丼", mode: "travel", timestamp: ts(0, "11:30:00"), source: "simulated" },
+      { id: "tx_07", type: "expense", amount: 120, category: "食", note: "午餐麵食", mode: "daily", timestamp: ts(0, "12:10:00"), source: "simulated" },
+      { id: "tx_08", type: "expense", amount: 4200, category: "食", note: "築地海鮮丼", mode: "travel", timestamp: ts(0, "11:30:00"), source: "simulated" },
     ],
     agent_memory: {
       confirmed_preferences: [
@@ -893,7 +893,7 @@ export function processAgentChat(message, state) {
         proposal: {
           active_mode: "investment",
           widgets: ["portfolio_summary", "investment_brief", "industry_discovery", "learning_progress", "agent_insight"],
-          categories: state.profile?.category_preferences || ["吃的", "穿的", "其他"],
+          categories: state.profile?.category_preferences || ["食", "衣", "住", "行"],
           adaptation_reason: reason,
           reason,
           trial_days: 3,
@@ -949,17 +949,18 @@ export function processAgentChat(message, state) {
 
   const amount = parseChineseNumber(msg);
   if (amount && amount > 0 && msg.length <= 24) {
-    let cat = "吃的";
-    if (/(衣|鞋|帽|穿|褲|襯衫)/.test(msg)) cat = "穿的";
-    else if (/(車|捷運|高鐵|公車|計程車|交通)/.test(msg)) cat = "其他";
+    let cat = "食";
+    if (/(衣|鞋|帽|穿|褲|襯衫|外套|襪)/.test(msg)) cat = "衣";
+    else if (/(住|房租|水電|電費|瓦斯|管理費|網路|家具)/.test(msg)) cat = "住";
+    else if (/(行|車|捷運|高鐵|台鐵|火車|公車|計程車|油錢|停車|車資|悠遊卡|TPASS|交通)/.test(msg)) cat = "行";
     else if (/(網球|運動|健身)/.test(msg)) {
-      const prefs = state.profile?.category_preferences || ["吃的", "穿的", "其他"];
-      cat = prefs[prefs.length - 1] || "其他";
+      const prefs = state.profile?.category_preferences || ["食", "衣", "住", "行"];
+      cat = prefs[prefs.length - 1] || "行";
     }
     const note = msg.replace(/[\d,.萬千元塊]+/g, "").trim() || cat;
     return {
       intent: "expense_draft",
-      reply: `幫你記好草稿了：${note}（${cat}）NT$ ${amount.toLocaleString()}，確認後就會立即更新今日剩餘預算。`,
+      reply: `幫你記好草稿了：${note}（${cat}）NT$ ${amount.toLocaleString()}，確認後就會立即更新本月生活費與收支紀錄。`,
       expense_draft: { type: "expense", amount, category: cat, note },
       provider: "deterministic_local_js",
     };
@@ -1112,7 +1113,7 @@ export async function localApi(path, method = "GET", body = null) {
       const proposal = {
         active_mode: state.active_mode,
         widgets: [...(cfg.widgets || [])],
-        categories: [...(state.profile.category_preferences || ["吃的", "穿的", "其他"])],
+        categories: [...(state.profile.category_preferences || ["食", "衣", "住", "行"])],
         adaptation_reason: "依目前生活重心整理最精簡的重點卡片",
         reason: "依目前生活重心整理最精簡的重點卡片",
         trial_days: 3,

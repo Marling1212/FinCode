@@ -247,7 +247,7 @@ def _goal_reply(computed: dict[str, Any]) -> str:
 
 
 def _expense_reply(note: str, cat: str, amount: int) -> str:
-    return f"幫你記好草稿了：{note}（{cat}）NT$ {amount:,}，確認後就會立即更新今日剩餘預算。"
+    return f"幫你記好草稿了：{note}（{cat}）NT$ {amount:,}，確認後就會立即更新本月生活費與收支紀錄。"
 
 
 _CN_DIGITS = {"一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
@@ -437,7 +437,7 @@ def _fallback_chat_nlu(message: str, state: dict[str, Any]) -> dict[str, Any]:
             proposal = {
                 "active_mode": "investment",
                 "widgets": ["portfolio_summary", "investment_brief", "industry_discovery", "learning_progress", "agent_insight"],
-                "categories": state.get("profile", {}).get("category_preferences", ["吃的", "穿的", "其他"]),
+                "categories": state.get("profile", {}).get("category_preferences", ["食", "衣", "住", "行"]),
                 "adaptation_reason": "使用者開始探索投資與產業知識，已為你組合投資追蹤與學習卡片",
                 "reason": "使用者開始探索投資與產業知識，已為你組合投資追蹤與學習卡片",
                 "trial_days": 3,
@@ -494,13 +494,15 @@ def _fallback_chat_nlu(message: str, state: dict[str, Any]) -> dict[str, Any]:
     # 3. Quick expense NLU intent: e.g. "午餐120元" or "咖啡 85"
     amount = _parse_chinese_number(msg)
     if amount and amount > 0 and len(msg) <= 24:
-        cat = "吃的"
-        if any(k in msg for k in ("衣", "鞋", "帽", "穿", "褲", "襯衫")):
-            cat = "穿的"
-        elif any(k in msg for k in ("車", "捷運", "高鐵", "公車", "計程車", "交通")):
-            cat = "其他"
+        cat = "食"
+        if any(k in msg for k in ("衣", "鞋", "帽", "穿", "褲", "襯衫", "外套", "襪")):
+            cat = "衣"
+        elif any(k in msg for k in ("住", "房租", "水電", "電費", "瓦斯", "管理費", "網路", "家具")):
+            cat = "住"
+        elif any(k in msg for k in ("行", "車", "捷運", "高鐵", "台鐵", "火車", "公車", "計程車", "油錢", "停車", "車資", "悠遊卡", "TPASS", "交通")):
+            cat = "行"
         elif any(k in msg for k in ("網球", "運動", "健身")):
-            cat = state.get("profile", {}).get("category_preferences", ["吃的", "穿的", "其他"])[-1]
+            cat = state.get("profile", {}).get("category_preferences", ["食", "衣", "住", "行"])[-1]
         note = re.sub(r"[\d,\.萬千元塊]+", "", msg).strip() or cat
         return {
             "intent": "expense_draft",
@@ -523,7 +525,7 @@ def _fallback_chat_nlu(message: str, state: dict[str, Any]) -> dict[str, Any]:
 
 
 MAX_AMOUNT = 10_000_000
-DEFAULT_CATEGORIES = ["吃的", "穿的", "其他"]
+DEFAULT_CATEGORIES = ["食", "衣", "住", "行"]
 DEFAULT_WIDGETS = ["daily_budget", "expense_categories", "goal_progress", "agent_insight"]
 _BANNED_TEXT = re.compile(r"保證獲利|穩賺|不賠|代客下單|自動買進|明牌|\b\d{4}\.TW\b")
 _MONEY_IN_TEXT = re.compile(r"NT\$|\d[\d,]*\s*(?:元|塊|萬)")
@@ -754,7 +756,7 @@ def propose_dashboard_adaptation(state: dict[str, Any], focus_hint: str = "") ->
         return {
             "active_mode": "investment",
             "widgets": ["portfolio_summary", "investment_brief", "industry_discovery", "learning_progress", "agent_insight"],
-            "categories": state.get("profile", {}).get("category_preferences", ["吃的", "穿的", "其他"]),
+            "categories": state.get("profile", {}).get("category_preferences", ["食", "衣", "住", "行"]),
             "adaptation_reason": "依你目前的投資持倉與生活興趣，聚焦市場預報、產業探索與學習進度",
             "reason": "依你目前的投資持倉與生活興趣，聚焦市場預報、產業探索與學習進度",
             "trial_days": 3,
@@ -771,7 +773,7 @@ def propose_dashboard_adaptation(state: dict[str, Any], focus_hint: str = "") ->
     return {
         "active_mode": active_mode,
         "widgets": widgets,
-        "categories": ["飲食與營養", "運動與訓練", "其他生活"] if top_cat in ("吃的", "飲食與營養") else state.get("profile", {}).get("category_preferences", ["吃的", "穿的", "其他"]),
+        "categories": ["飲食與營養", "運動與訓練", "其他生活"] if top_cat in ("吃的", "飲食與營養") else state.get("profile", {}).get("category_preferences", ["食", "衣", "住", "行"]),
         "adaptation_reason": reason,
         "reason": reason,
         "trial_days": 3,

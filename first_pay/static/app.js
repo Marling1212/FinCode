@@ -2,12 +2,12 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204d";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204d";
-import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204d";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204h";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204h";
+import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204h";
 import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204d";
 import { bindBudgetlyEvents, renderBudgetlyView } from "./budgetly.js?v=20261204e";
-import { isStaticHost, localApi } from "./local_engine.js?v=20261204f";
+import { isStaticHost, localApi } from "./local_engine.js?v=20261204h";
 
 let snapshot = null;
 let currentView = "dashboard";
@@ -351,7 +351,7 @@ function bindViewEvents() {
       e.preventDefault();
       const amount = Number(document.getElementById("quickAmountInput").value);
       if (!amount || amount <= 0) return;
-      const cats = snapshot.dashboard?.mode_configs?.[snapshot.active_mode]?.categories || ["吃的"];
+      const cats = snapshot.dashboard?.mode_configs?.[snapshot.active_mode]?.categories || ["食"];
       const cat = selectedCategory || cats[0];
       const res = await api("/transactions", "POST", { type: "expense", amount, category: cat, note: "快速記帳" });
       snapshot = res.snapshot;
@@ -1240,7 +1240,7 @@ function showMorningLoopModal() {
     <div class="badge">☀️ 早晨財務預報 · ${escapeHtml(snapshot.profile?.reminder_preferences?.morning_reminder_time || "08:00")}</div>
     <h3 style="margin:10px 0;">早安！這是你今天的財務預報</h3>
     <div class="stack" style="margin:12px 0;">
-      <div class="row-between"><span>今日可用預算</span><strong>${fmtMoney(f.today_remaining_budget || 0, f.currency)}</strong></div>
+      <div class="row-between"><span>本月可動用資金</span><strong>${fmtMoney(f.available_balance || 0, f.currency)}</strong></div>
       <div class="row-between"><span>預報狀態</span><strong>${escapeHtml(f.weather_label || "")}</strong></div>
       <div class="row-between"><span>下次入帳</span><span>${escapeHtml(f.next_income_date || "未設定")}（${fmtMoney(f.expected_income || 0)}）</span></div>
       <div style="background:var(--surface-elevated);padding:10px;border-radius:10px;">${escapeHtml(tip)}</div>
@@ -1257,7 +1257,6 @@ function showEveningLoopModal() {
     <h3 style="margin:10px 0;">今天過得怎麼樣？</h3>
     <div class="stack" style="margin:12px 0;">
       <div class="row-between"><span>今日支出總計</span><strong>${fmtMoney(d.total_expense || 0)}</strong></div>
-      <div class="row-between"><span>今日剩餘預算</span><strong>${fmtMoney(d.today_remaining_budget || 0)}</strong></div>
       <div class="row-between"><span>今日記帳筆數</span><span>${d.count || 0} 筆</span></div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
