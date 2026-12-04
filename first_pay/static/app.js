@@ -4,9 +4,10 @@
 
 import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js";
 import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js";
+import { bindJourneyEvents, renderJourneyView } from "./journey.js";
 
 let snapshot = null;
-let currentView = "dashboard";
+let currentView = "journey";
 let selectedCategory = null;
 let pendingGoalDraft = null;
 let pendingExpenseDraft = null;
@@ -169,7 +170,8 @@ function render() {
   });
 
   const main = document.getElementById("mainContent");
-  if (currentView === "dashboard") main.innerHTML = renderDashboardView();
+  if (currentView === "journey") main.innerHTML = renderJourneyView();
+  else if (currentView === "dashboard") main.innerHTML = renderDashboardView();
   else if (currentView === "reviews") main.innerHTML = renderReviewsView(snapshot);
   else if (currentView === "garden") main.innerHTML = renderGardenView(snapshot);
   else if (currentView === "extras") main.innerHTML = renderExtrasView(snapshot);
@@ -179,6 +181,11 @@ function render() {
 }
 
 function bindViewEvents() {
+  if (currentView === "journey") {
+    const main = document.getElementById("mainContent");
+    bindJourneyEvents(main, render, showToast);
+    return;
+  }
   // Quick Expense Form
   const quickForm = document.getElementById("quickExpenseForm");
   if (quickForm) {
