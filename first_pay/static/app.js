@@ -1017,7 +1017,21 @@ function showEveningLoopModal() {
 }
 
 async function init() {
-  snapshot = await api("/state");
+  try {
+    snapshot = await api("/state");
+  } catch (_err) {
+    // Static hosting fallback (e.g., GitHub Pages) so the 8-screen UI/UX works offline
+    snapshot = {
+      active_mode: "daily",
+      goals: [],
+      transactions: [],
+      forecast: { today_remaining_budget: 354, weather_label: "晴朗", currency: "TWD" },
+      reviews: { daily: { total_expense: 0, today_remaining_budget: 354, count: 0 } },
+      dashboard: { mode_configs: { daily: { widgets: [] } } },
+      agent_memory: { chat_history: [] },
+      ai_unlock: { unlocked: true, score: 4, total: 4 },
+    };
+  }
 
   // Topbar Global Controls
   document.getElementById("btnViewportToggle").addEventListener("click", () => {

@@ -1,10 +1,10 @@
-name: Sync Project A & Project B to gh-pages
+name: Sync First Pay & Project B to gh-pages
 
 on:
   push:
     branches: ["main"]
     paths:
-      - "project_A_first_pay/static/**"
+      - "first_pay/static/**"
       - "project_B_sme_copilot/static/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
               shutil.rmtree(dist)
           dist.mkdir(parents=True)
 
-          shutil.copytree("project_A_first_pay/static", dist / "first-pay")
+          shutil.copytree("first_pay/static", dist / "first-pay")
           shutil.copytree("project_B_sme_copilot/static", dist / "sme-copilot")
           (dist / ".nojekyll").write_text("", encoding="utf-8")
 
