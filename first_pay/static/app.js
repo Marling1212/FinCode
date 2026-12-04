@@ -83,6 +83,32 @@ function closeModal() {
   document.getElementById("modalBackdrop").classList.add("hidden");
 }
 
+function renderDynamicChatShortcuts(snap, chatHistory) {
+  const chips = [];
+  const seen = new Set();
+
+  const userGoals = (snap?.goals || []).filter((g) => g && g.source !== "simulated" && g.goal_name);
+  for (const g of userGoals.slice(-3)) {
+    const prompt = `幫我看看「${g.goal_name}」目前的目標進度`;
+    if (seen.has(prompt)) continue;
+    seen.add(prompt);
+    const label = g.goal_name.length > 10 ? `${g.goal_name.slice(0, 10)}…` : g.goal_name;
+    chips.push(`<button type="button" class="chip" data-quick-chat="${escapeHtml(prompt)}">🎯 ${escapeHtml(label)}</button>`);
+  }
+
+  const userMsgs = (chatHistory || []).filter((m) => m && m.role === "user" && typeof m.content === "string" && m.content.trim());
+  for (let i = userMsgs.length - 1; i >= 0 && chips.length < 4; i -= 1) {
+    const text = userMsgs[i].content.trim();
+    if (seen.has(text)) continue;
+    seen.add(text);
+    const label = text.length > 12 ? `${text.slice(0, 12)}…` : text;
+    chips.push(`<button type="button" class="chip" data-quick-chat="${escapeHtml(text)}">💬 ${escapeHtml(label)}</button>`);
+  }
+
+  if (!chips.length) return "";
+  return `<div class="chip-row" style="margin:0;">${chips.join("")}</div>`;
+}
+
 function renderDashboardView() {
   const mode = snapshot.active_mode || "daily";
   const config = snapshot.dashboard?.mode_configs?.[mode] || { widgets: ["daily_budget", "cashflow_forecast"] };
@@ -184,15 +210,10 @@ function renderDashboardView() {
         }
 
         <form id="chatForm" style="display:flex;gap:8px;">
-          <input id="chatInput" type="text" placeholder="試試看：午餐120元、買網球拍目標、或比賽分開飲食運動預算" required />
+          <input id="chatInput" type="text" placeholder="跟小豆芽說說你的花費、目標或生活計畫..." required />
           <button type="submit" class="btn btn-primary" style="white-space:nowrap;">送出</button>
         </form>
-        <div class="chip-row" style="margin:0;">
-          <button type="button" class="chip" data-quick-chat="我想在三個月後買一支15,000元的網球拍，目前已經存了3,000元。">🎾 網球拍目標</button>
-          <button type="button" class="chip" data-quick-chat="我最近在準備比賽，想把飲食跟運動的預算分開看。">🏃 比賽儀表板調整</button>
-          <button type="button" class="chip" data-quick-chat="比賽結束了，我想準備畢業後的薪資與生活規劃。">🎓 畢業階段轉換</button>
-          <button type="button" class="chip" data-quick-chat="午餐 120 元">🍱 午餐120元</button>
-        </div>
+        ${renderDynamicChatShortcuts(snapshot, chatHistory)}
       </aside>
     </div>
   `;
@@ -201,7 +222,10 @@ function renderDashboardView() {
 function setLargePlain(on) {
   document.documentElement.classList.toggle("large-plain", on);
   const btn = document.getElementById("btnLargePlain");
-  if (btn) btn.setAttribute("aria-pressed", String(on));
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(on));
+    btn.textContent = on ? "🔤 大字白話模式：開" : "🔤 大字白話模式：關";
+  }
   try {
     localStorage.setItem("fp_large_plain", on ? "1" : "0");
   } catch (_e) {
@@ -218,19 +242,34 @@ function render() {
   document.getElementById("btnViewRm")?.classList.toggle("active", isRm);
   document.getElementById("btnViewCustomer")?.classList.toggle("active", !isRm);
 
-  // Update Mode Tabs
+  // Update Mode Tabs & Mode Dropdown Label
   document.querySelectorAll(".mode-tab").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.mode === snapshot.active_mode);
+    const isActive = btn.dataset.mode === snapshot.active_mode;
+    btn.classList.toggle("active", isActive);
+    if (isActive) {
+      const labelEl = document.getElementById("currentModeLabel");
+      const titleEl = btn.querySelector("strong");
+      if (labelEl && titleEl) labelEl.textContent = titleEl.textContent;
+    }
   });
   const aiSub = document.getElementById("aiModeSub");
   if (aiSub) {
     aiSub.textContent = "持倉 · 預報 · 產業學習";
   }
 
-  // Update Section Nav
+  // Update Section Nav & Page Dropdown Label
   document.querySelectorAll(".nav-pill").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.view === currentView);
+    const isActive = btn.dataset.view === currentView;
+    btn.classList.toggle("active", isActive);
+    if (isActive) {
+      const viewLabelEl = document.getElementById("currentViewLabel");
+      if (viewLabelEl) viewLabelEl.textContent = btn.textContent.trim();
+    }
   });
+  if (currentView === "journey") {
+    const viewLabelEl = document.getElementById("currentViewLabel");
+    if (viewLabelEl) viewLabelEl.textContent = isRm ? "👔 理專端視角" : "🎓 8 畫面體驗";
+  }
 
   const main = document.getElementById("mainContent");
   if (currentView === "journey") main.innerHTML = renderJourneyView();
@@ -470,7 +509,7 @@ function bindViewEvents() {
       }
       const input = document.getElementById("chatInput");
       if (input) {
-        input.value = fallbackText || "午餐 120 元";
+        if (fallbackText) input.value = fallbackText;
         input.focus();
       }
     },
@@ -1227,6 +1266,7 @@ async function init() {
   // Mode Tabs (0-Token instant switch)
   document.querySelectorAll(".mode-tab").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      document.getElementById("modeDropdown")?.removeAttribute("open");
       snapshot = await api("/mode", "POST", { mode: btn.dataset.mode });
       selectedCategory = null;
       currentView = "dashboard";
@@ -1237,8 +1277,26 @@ async function init() {
   // Section Nav
   document.querySelectorAll(".nav-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
+      document.getElementById("sectionDropdown")?.removeAttribute("open");
       currentView = btn.dataset.view;
       render();
+    });
+  });
+
+  // Keep only one header/nav dropdown open at a time and close on outside click
+  const dropdowns = Array.from(document.querySelectorAll(".nav-dropdown, .demo-menu"));
+  dropdowns.forEach((dd) => {
+    dd.addEventListener("toggle", () => {
+      if (dd.open) {
+        dropdowns.forEach((other) => {
+          if (other !== dd) other.removeAttribute("open");
+        });
+      }
+    });
+  });
+  document.addEventListener("click", (e) => {
+    dropdowns.forEach((dd) => {
+      if (dd.open && !dd.contains(e.target)) dd.removeAttribute("open");
     });
   });
 

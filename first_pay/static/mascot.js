@@ -65,7 +65,7 @@ function buildProactiveInsight(snapshot, forecastStatus) {
       modeLabel: "目標小幫手",
       message,
       pills: [
-        { label: "🎯 試算新目標", action: "fill", text: "我想在三個月後存 15,000 元買網球拍，目前已存 3,000 元" },
+        { label: "🎯 試算新目標", action: "fill", text: "我想設定一個存錢目標：" },
         { label: "💡 問目標進度", action: "fill", text: "幫我看看這個月目標進度還差多少，怎麼存最輕鬆？" },
       ],
     };
@@ -100,8 +100,8 @@ function buildProactiveInsight(snapshot, forecastStatus) {
     modeLabel: mode === "ai_custom" ? "專屬儀表板洞察" : "日常暖心洞察",
     message,
     pills: [
-      { label: "🍱 極簡記帳", action: "expense", text: "午餐 120 元" },
-      { label: "🎯 設個小目標", action: "fill", text: "我想在三個月後買一支15,000元的網球拍，目前已經存了3,000元。" },
+      { label: "🍱 極簡記帳", action: "expense", text: "" },
+      { label: "🎯 設個小目標", action: "fill", text: "我想設定一個存錢目標：" },
     ],
   };
 }

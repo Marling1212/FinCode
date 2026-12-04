@@ -15,14 +15,15 @@
         <span class="brand-tagline">生活在變，銀行也應該跟著你變</span>
       </div>
       <div class="topbar-actions">
-        <button id="btnLargePlain" class="toggle-pill" type="button" aria-pressed="false">大字白話模式</button>
         <div class="view-switcher" role="group" aria-label="視角切換">
           <button id="btnViewCustomer" class="switch-btn active" type="button">個人端</button>
           <button id="btnViewRm" class="switch-btn" type="button">理專端</button>
         </div>
         <details class="demo-menu">
-          <summary class="toggle-pill" aria-label="示範工具">示範工具</summary>
+          <summary class="toggle-pill" aria-label="選單與設定">☰ 選單</summary>
           <div class="demo-menu-panel">
+            <button id="btnLargePlain" class="menu-item" type="button" aria-pressed="false">🔤 大字白話模式：關</button>
+            <div class="menu-divider"></div>
             <button id="btnMorningLoop" class="menu-item" type="button">☀️ 早晨預報</button>
             <button id="btnEveningLoop" class="menu-item" type="button">🌙 晚間回顧</button>
             <button id="btnViewportToggle" class="menu-item" type="button">📱 手機／大螢幕切換</button>
@@ -33,32 +34,48 @@
         </details>
       </div>
     </header>
-    <!-- Four Dashboard Modes (F02) -->
-    <nav class="mode-bar" aria-label="四大模式切換">
-      <button class="mode-tab active" data-mode="daily" type="button">
-        <strong>日常模式</strong>
-        <span>今天還能花多少</span>
-      </button>
-      <button class="mode-tab" data-mode="travel" type="button">
-        <strong>旅行模式</strong>
-        <span>旅費夠不夠用到最後</span>
-      </button>
-      <button class="mode-tab" data-mode="goal" type="button">
-        <strong>目標模式</strong>
-        <span>完成計畫需要多少</span>
-      </button>
-      <button class="mode-tab" data-mode="investment" type="button">
-        <strong>AI 投資模式</strong>
-        <span id="aiModeSub">持倉 · 預報 · 產業學習</span>
-      </button>
-    </nav>
-    <!-- Sub-Navigation -->
-    <div class="section-nav">
-      <button class="nav-pill active" data-view="dashboard" type="button">🏠 儀表板與 AI 對話</button>
-      <button class="nav-pill" data-view="reviews" type="button">📊 每日／週／月回顧</button>
-      <button class="nav-pill" data-view="garden" type="button">🌱 我的理財花園</button>
-      <button class="nav-pill" data-view="extras" type="button">🎓 知識樹・銀行入口・分享卡</button>
-      <button class="nav-pill" data-view="privacy" type="button">🛡️ 記憶與隱私設定</button>
+    <!-- Compact Mode & Page Dropdowns -->
+    <div class="nav-dropdowns">
+      <details class="nav-dropdown" id="modeDropdown">
+        <summary class="nav-dropdown-trigger" aria-label="切換模式">
+          <span class="nav-dropdown-kicker">模式</span>
+          <strong id="currentModeLabel">日常模式</strong>
+          <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+        </summary>
+        <nav class="nav-dropdown-panel mode-bar" aria-label="四大模式切換">
+          <button class="mode-tab active" data-mode="daily" type="button">
+            <strong>日常模式</strong>
+            <span>今天還能花多少</span>
+          </button>
+          <button class="mode-tab" data-mode="travel" type="button">
+            <strong>旅行模式</strong>
+            <span>旅費夠不夠用到最後</span>
+          </button>
+          <button class="mode-tab" data-mode="goal" type="button">
+            <strong>目標模式</strong>
+            <span>完成計畫需要多少</span>
+          </button>
+          <button class="mode-tab" data-mode="investment" type="button">
+            <strong>AI 投資模式</strong>
+            <span id="aiModeSub">持倉 · 預報 · 產業學習</span>
+          </button>
+        </nav>
+      </details>
+
+      <details class="nav-dropdown" id="sectionDropdown">
+        <summary class="nav-dropdown-trigger" aria-label="切換頁面">
+          <span class="nav-dropdown-kicker">頁面</span>
+          <strong id="currentViewLabel">🏠 儀表板與 AI 對話</strong>
+          <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="nav-dropdown-panel section-nav">
+          <button class="nav-pill active" data-view="dashboard" type="button">🏠 儀表板與 AI 對話</button>
+          <button class="nav-pill" data-view="reviews" type="button">📊 每日／週／月回顧</button>
+          <button class="nav-pill" data-view="garden" type="button">🌱 我的理財花園</button>
+          <button class="nav-pill" data-view="extras" type="button">🎓 知識樹・銀行入口・分享卡</button>
+          <button class="nav-pill" data-view="privacy" type="button">🛡️ 記憶與隱私設定</button>
+        </div>
+      </details>
     </div>
     <!-- Main Content Area -->
     <main id="mainContent"></main>
