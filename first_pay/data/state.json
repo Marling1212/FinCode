@@ -1,0 +1,289 @@
+{
+  "version": "1.0",
+  "onboarding_completed": true,
+  "active_mode": "daily",
+  "data_source_policy": {
+    "default_source": "simulated",
+    "ai_memory_enabled": true,
+    "allow_proactive_suggestions": true
+  },
+  "profile": {
+    "nickname": "小安",
+    "life_stage": "student",
+    "finance_experience": "excel_simple",
+    "finance_needs": [
+      "daily_budget",
+      "goal_saving",
+      "travel_control"
+    ],
+    "available_balance": 18500,
+    "expected_income": 12000,
+    "next_income_date": "2026-12-06",
+    "budget_period": "monthly",
+    "budget_amount": 15000,
+    "category_preferences": [
+      "吃的",
+      "穿的",
+      "其他"
+    ],
+    "onboarding_answers": {
+      "life_priority": "把生活費管好，同時存錢準備比賽與旅行",
+      "money_habit": "習慣簡單記帳、看剩餘額度",
+      "top_question": "今天還能花多少、月底會不會不夠",
+      "reminder_preference": "早晚各一次溫和提醒"
+    },
+    "reminder_preferences": {
+      "notification_enabled": true,
+      "reminder_frequency": "twice_daily",
+      "morning_reminder_time": "08:00",
+      "evening_reminder_time": "21:00",
+      "weekly_review_enabled": true,
+      "monthly_review_enabled": true,
+      "timezone": "Asia/Taipei"
+    }
+  },
+  "budgets": {
+    "daily_limit": 520,
+    "piggy_bank_balance": 3200,
+    "essential_expenses": [
+      {
+        "id": "ess_rent",
+        "name": "宿舍／房租分攤",
+        "amount": 5500,
+        "date": "2026-12-08",
+        "paid": false
+      },
+      {
+        "id": "ess_phone",
+        "name": "電信費",
+        "amount": 499,
+        "date": "2026-12-10",
+        "paid": false
+      }
+    ],
+    "travel": {
+      "destination": "東京五日自由行",
+      "budget_amount": 35000,
+      "currency": "JPY",
+      "start_date": "2026-12-04",
+      "end_date": "2026-12-08"
+    }
+  },
+  "goals": [
+    {
+      "id": "goal_tennis",
+      "goal_name": "購買網球拍",
+      "target_amount": 15000,
+      "current_amount": 12000,
+      "duration_months": 3,
+      "target_date": "2027-01-18",
+      "currency": "TWD",
+      "status": "active",
+      "source": "simulated"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx_01",
+      "type": "expense",
+      "amount": 110,
+      "category": "吃的",
+      "note": "早餐蛋餅與豆漿",
+      "mode": "daily",
+      "timestamp": "2026-11-28T08:30:00",
+      "source": "simulated"
+    },
+    {
+      "id": "tx_02",
+      "type": "expense",
+      "amount": 260,
+      "category": "吃的",
+      "note": "晚餐便當與水果",
+      "mode": "daily",
+      "timestamp": "2026-11-29T19:10:00",
+      "source": "simulated"
+    },
+    {
+      "id": "tx_03",
+      "type": "expense",
+      "amount": 580,
+      "category": "穿的",
+      "note": "運動短袖",
+      "mode": "daily",
+      "timestamp": "2026-11-30T16:20:00",
+      "source": "simulated"
+    },
+    {
+      "id": "tx_04",
+      "type": "expense",
+      "amount": 180,
+      "category": "吃的",
+      "note": "能量飲與香蕉",
+      "mode": "daily",
+      "timestamp": "2026-12-01T14:00:00",
+      "source": "simulated"
+    },
+    {
+      "id": "tx_05",
+      "type": "expense",
+      "amount": 145,
+      "category": "吃的",
+      "note": "雞胸肉沙拉",
+      "mode": "daily",
+      "timestamp": "2026-12-02T12:15:00",
+      "source": "simulated"
+    },
+    {
+      "id": "tx_06",
+      "type": "expense",
+      "amount": 320,
+      "category": "其他",
+      "note": "網球拍握把布",
+      "mode": "daily",
+      "timestamp": "2026-12-03T17:40:00",
+      "source": "simulated"
+    },
+    {
+      "id": "tx_07",
+      "type": "expense",
+      "amount": 120,
+      "category": "吃的",
+      "note": "午餐麵食",
+      "mode": "daily",
+      "timestamp": "2026-12-04T12:10:00",
+      "source": "simulated"
+    },
+    {
+      "id": "tx_08",
+      "type": "expense",
+      "amount": 4200,
+      "category": "吃的",
+      "note": "築地海鮮丼",
+      "mode": "travel",
+      "timestamp": "2026-12-04T11:30:00",
+      "source": "simulated"
+    }
+  ],
+  "agent_memory": {
+    "confirmed_preferences": [
+      {
+        "id": "mem_1",
+        "key": "記帳習慣",
+        "value": "偏好 3 次點擊內完成極簡記帳",
+        "confirmed": true
+      },
+      {
+        "id": "mem_2",
+        "key": "近期生活重心",
+        "value": "準備網球校隊比賽，注重飲食與運動花費",
+        "confirmed": true
+      },
+      {
+        "id": "mem_3",
+        "key": "介面深度",
+        "value": "優先看今日可用預算與目標進度，不喜歡複雜圖表",
+        "confirmed": true
+      }
+    ],
+    "adaptation_history": [],
+    "chat_history": [
+      {
+        "role": "assistant",
+        "content": "早安！今天預計還有預算可以安心安排。如果有新的花費或生活計畫變動，隨時跟我說。",
+        "timestamp": "2026-12-04T08:00:00"
+      }
+    ]
+  },
+  "dashboard": {
+    "mode_configs": {
+      "daily": {
+        "mode": "daily",
+        "widgets": [
+          "daily_budget",
+          "cashflow_forecast",
+          "expense_categories",
+          "income_schedule",
+          "daily_summary",
+          "agent_insight"
+        ],
+        "categories": [
+          "吃的",
+          "穿的",
+          "其他"
+        ]
+      },
+      "travel": {
+        "mode": "travel",
+        "widgets": [
+          "travel_budget",
+          "cashflow_forecast",
+          "expense_categories",
+          "daily_summary",
+          "agent_insight"
+        ],
+        "categories": [
+          "吃的",
+          "交通",
+          "紀念品",
+          "其他"
+        ]
+      },
+      "goal": {
+        "mode": "goal",
+        "widgets": [
+          "goal_progress",
+          "piggy_bank",
+          "cashflow_forecast",
+          "daily_budget",
+          "agent_insight"
+        ],
+        "categories": [
+          "吃的",
+          "穿的",
+          "其他"
+        ]
+      },
+      "ai_custom": {
+        "mode": "ai_custom",
+        "widgets": [
+          "daily_budget",
+          "expense_categories",
+          "goal_progress",
+          "agent_insight"
+        ],
+        "categories": [
+          "吃的",
+          "穿的",
+          "其他"
+        ],
+        "reason": "依據你的日常偏好與目標所組合的起始專屬配置",
+        "trial_days": 3
+      }
+    },
+    "pending_proposal": null,
+    "previous_custom_config": null,
+    "active_trial": null
+  },
+  "rewards": {
+    "scheme": "garden",
+    "water_count": 3,
+    "target_count": 7,
+    "current_plant": "向日葵幼苗",
+    "unlocked_plants": [
+      "薄荷小盆栽"
+    ],
+    "claimed_event_ids": [
+      "seed_day_1",
+      "seed_day_2",
+      "seed_day_3"
+    ]
+  },
+  "knowledge_logs": [
+    {
+      "id": "know_1",
+      "topic": "什麼是「可用預算」與「必要支出隔離」？",
+      "understanding": "high",
+      "completed_at": "2026-12-02T21:15:00"
+    }
+  ]
+}

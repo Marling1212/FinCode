@@ -1,0 +1,928 @@
+/**
+ * Main Application Controller for First Pay V1.0
+ */
+
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js";
+
+let snapshot = null;
+let currentView = "dashboard";
+let selectedCategory = null;
+let pendingGoalDraft = null;
+let pendingExpenseDraft = null;
+
+async function api(path, method = "GET", body = null) {
+  const opts = { method, headers: { "Content-Type": "application/json" } };
+  if (body !== null) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "API Error");
+  return data;
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  setTimeout(() => el.classList.add("hidden"), 2800);
+}
+
+function openModal(html) {
+  const backdrop = document.getElementById("modalBackdrop");
+  const card = document.getElementById("modalCard");
+  card.innerHTML = html;
+  backdrop.classList.remove("hidden");
+}
+
+function closeModal() {
+  document.getElementById("modalBackdrop").classList.add("hidden");
+}
+
+function renderDashboardView() {
+  const mode = snapshot.active_mode || "daily";
+  const config = snapshot.dashboard?.mode_configs?.[mode] || { widgets: ["daily_budget", "cashflow_forecast"] };
+  const widgetsHtml = (config.widgets || [])
+    .map((wId) =>
+      renderWidget(wId, snapshot, {
+        getSelectedCategory: (fallback) => selectedCategory || fallback,
+      })
+    )
+    .join("");
+
+  const chatHistory = snapshot.agent_memory?.chat_history || [];
+  const pendingProposal = snapshot.dashboard?.pending_proposal;
+  const aiUnlock = snapshot.ai_unlock || { unlocked: true, score: 4, total: 4 };
+
+  return `
+    <div class="layout-grid">
+      <div class="widget-grid">
+        ${widgetsHtml}
+      </div>
+
+      <!-- AI Agent & Adaptation Panel (F06, F07) -->
+      <aside class="card chat-panel">
+        <div class="card-header">
+          <div class="mascot-header">
+            <img src="/mascot.png" alt="First Pay 吉祥物" class="mascot-avatar" />
+            <div>
+              <span class="card-title">First Pay 吉祥物助手</span>
+              <div class="card-sub">AI 理解需求 · 程式精準計算（解鎖度 ${aiUnlock.score}/${aiUnlock.total}）</div>
+            </div>
+          </div>
+          <button class="btn btn-sm" id="btnProposeAdapt">✨ 建議新儀表板</button>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+          ${chatHistory
+            .slice(-10)
+            .map((m) => `<div class="bubble ${m.role === "user" ? "user" : "assistant"}">${escapeHtml(m.content)}</div>`)
+            .join("")}
+        </div>
+
+        ${
+          pendingExpenseDraft
+            ? `<div class="proposal-box">
+                <strong>極簡記帳草稿</strong>
+                <div class="muted" style="margin:6px 0;">
+                  ${escapeHtml(pendingExpenseDraft.note)}（${escapeHtml(pendingExpenseDraft.category)}）· ${fmtMoney(pendingExpenseDraft.amount)}
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-sm btn-primary" id="btnConfirmExpenseDraft">確認記帳</button>
+                  <button class="btn btn-sm" id="btnCancelExpenseDraft">取消</button>
+                </div>
+              </div>`
+            : ""
+        }
+
+        ${
+          pendingGoalDraft
+            ? `<div class="proposal-box">
+                <strong>生活目標試算草稿（程式計算）</strong>
+                <div class="stack" style="font-size:0.83rem;margin:8px 0;">
+                  <div class="row-between"><span class="muted">目標名稱</span><strong>${escapeHtml(pendingGoalDraft.goal_name)}</strong></div>
+                  <div class="row-between"><span class="muted">目標金額</span><span>${fmtMoney(pendingGoalDraft.target_amount)}</span></div>
+                  <div class="row-between"><span class="muted">已準備金額</span><span>${fmtMoney(pendingGoalDraft.current_amount)}</span></div>
+                  <div class="row-between"><span class="muted">剩餘資金缺口</span><strong>${fmtMoney(pendingGoalDraft.remaining_gap)}</strong></div>
+                  <div class="row-between"><span class="muted">每月需準備</span><span>${fmtMoney(pendingGoalDraft.monthly_required)}（進度 ${pendingGoalDraft.progress_pct}%）</span></div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-sm btn-primary" id="btnConfirmGoalDraft">確認建立目標並加入預報</button>
+                  <button class="btn btn-sm" id="btnCancelGoalDraft">取消</button>
+                </div>
+              </div>`
+            : ""
+        }
+
+        ${
+          pendingProposal
+            ? `<div class="proposal-box">
+                <strong>建議的新儀表板（試用 ${pendingProposal.trial_days || 3} 天）</strong>
+                <div class="muted" style="margin:4px 0;">理由：${escapeHtml(pendingProposal.reason)}</div>
+                <div class="proposal-cards">
+                  ${(pendingProposal.widgets || [])
+                    .map(
+                      (w) =>
+                        `<div class="proposal-mini">${escapeHtml(snapshot.widget_catalog?.[w]?.title || w)}</div>`
+                    )
+                    .join("")}
+                </div>
+                <div class="muted" style="margin-bottom:8px;">分類：${escapeHtml((pendingProposal.categories || []).join(" · "))}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button class="btn btn-sm btn-primary" id="btnApplyProposal">接受調整</button>
+                  <button class="btn btn-sm" id="btnModifyProposal">再修改</button>
+                  <button class="btn btn-sm" id="btnRejectProposal">維持原樣</button>
+                </div>
+              </div>`
+            : ""
+        }
+
+        <form id="chatForm" style="display:flex;gap:8px;">
+          <input id="chatInput" type="text" placeholder="試試看：午餐120元、買網球拍目標、或比賽分開飲食運動預算" required />
+          <button type="submit" class="btn btn-primary" style="white-space:nowrap;">送出</button>
+        </form>
+        <div class="chip-row" style="margin:0;">
+          <button type="button" class="chip" data-quick-chat="我想在三個月後買一支15,000元的網球拍，目前已經存了3,000元。">🎾 網球拍目標</button>
+          <button type="button" class="chip" data-quick-chat="我最近在準備比賽，想把飲食跟運動的預算分開看。">🏃 比賽儀表板調整</button>
+          <button type="button" class="chip" data-quick-chat="午餐 120 元">🍱 午餐120元</button>
+        </div>
+      </aside>
+    </div>
+  `;
+}
+
+function render() {
+  if (!snapshot) return;
+
+  // Update Mode Tabs
+  document.querySelectorAll(".mode-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.mode === snapshot.active_mode);
+  });
+  const aiSub = document.getElementById("aiModeSub");
+  if (aiSub) {
+    aiSub.textContent = snapshot.ai_unlock?.unlocked ? "已解鎖 · 動態配置" : `資料累積 ${snapshot.ai_unlock?.score || 0}/4`;
+  }
+
+  // Update Section Nav
+  document.querySelectorAll(".nav-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.view === currentView);
+  });
+
+  const main = document.getElementById("mainContent");
+  if (currentView === "dashboard") main.innerHTML = renderDashboardView();
+  else if (currentView === "reviews") main.innerHTML = renderReviewsView(snapshot);
+  else if (currentView === "garden") main.innerHTML = renderGardenView(snapshot);
+  else if (currentView === "extras") main.innerHTML = renderExtrasView(snapshot);
+  else if (currentView === "privacy") main.innerHTML = renderPrivacyView(snapshot);
+
+  bindViewEvents();
+}
+
+function bindViewEvents() {
+  // Quick Expense Form
+  const quickForm = document.getElementById("quickExpenseForm");
+  if (quickForm) {
+    document.querySelectorAll("#quickCatChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        selectedCategory = chip.dataset.cat;
+        document.querySelectorAll("#quickCatChips .chip").forEach((c) => c.classList.toggle("selected", c === chip));
+      });
+    });
+
+    quickForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const amount = Number(document.getElementById("quickAmountInput").value);
+      if (!amount || amount <= 0) return;
+      const cats = snapshot.dashboard?.mode_configs?.[snapshot.active_mode]?.categories || ["吃的"];
+      const cat = selectedCategory || cats[0];
+      const res = await api("/transactions", "POST", { type: "expense", amount, category: cat, note: "快速記帳" });
+      snapshot = res.snapshot;
+      render();
+      showToast(`已記下 ${cat} ${fmtMoney(amount)}`);
+    });
+  }
+
+  // Delete Transaction
+  document.querySelectorAll("[data-delete-tx]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const res = await api(`/transactions/${btn.dataset.deleteTx}`, "DELETE");
+      snapshot = res.snapshot;
+      render();
+      showToast("已刪除紀錄並重算預算");
+    });
+  });
+
+  // Add Category
+  const btnAddCat = document.getElementById("btnAddCategory");
+  if (btnAddCat) {
+    btnAddCat.addEventListener("click", () => {
+      openModal(`
+        <h3>新增自訂消費分類</h3>
+        <form id="addCatForm" class="stack">
+          <input id="newCatName" placeholder="例如：咖啡、運動營養、交通" required />
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">儲存</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("addCatForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("newCatName").value.trim();
+        if (!name) return;
+        const cats = [...(snapshot.profile?.category_preferences || [])];
+        if (!cats.includes(name)) cats.push(name);
+        snapshot = await api("/profile", "PATCH", { categories: cats });
+        closeModal();
+        render();
+        showToast(`已新增分類「${name}」`);
+      };
+    });
+  }
+
+  // Add Income
+  const btnAddInc = document.getElementById("btnAddIncome");
+  if (btnAddInc) {
+    btnAddInc.addEventListener("click", () => {
+      openModal(`
+        <h3>新增收入紀錄</h3>
+        <form id="addIncForm" class="stack">
+          <input id="incAmt" type="number" min="1" placeholder="金額（NT$）" required />
+          <input id="incNote" placeholder="來源（選填，例如：家教、獎學金）" />
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">新增收入</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("addIncForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const amt = Number(document.getElementById("incAmt").value);
+        const note = document.getElementById("incNote").value.trim() || "收入入帳";
+        const res = await api("/transactions", "POST", { type: "income", amount: amt, category: "收入", note });
+        snapshot = res.snapshot;
+        closeModal();
+        render();
+        showToast(`已記錄收入 ${fmtMoney(amt)}`);
+      };
+    });
+  }
+
+  // Add Goal / Deposit Goal
+  const btnAddGoal = document.getElementById("btnAddGoal");
+  if (btnAddGoal) {
+    btnAddGoal.addEventListener("click", () => {
+      openModal(`
+        <h3>建立生活目標</h3>
+        <form id="manualGoalForm" class="stack">
+          <input id="gName" placeholder="目標名稱（例如：購買網球拍）" required />
+          <input id="gTarget" type="number" min="1" placeholder="目標金額（NT$）" required />
+          <input id="gCurrent" type="number" min="0" value="0" placeholder="目前已準備金額" />
+          <input id="gMonths" type="number" min="1" value="3" placeholder="預計幾個月完成" />
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">建立目標</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("manualGoalForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await api("/goals", "POST", {
+          goal_name: document.getElementById("gName").value.trim(),
+          target_amount: Number(document.getElementById("gTarget").value),
+          current_amount: Number(document.getElementById("gCurrent").value || 0),
+          duration_months: Number(document.getElementById("gMonths").value || 3),
+        });
+        snapshot = res.snapshot;
+        closeModal();
+        render();
+        showToast("已建立目標並更新財務預報");
+      };
+    });
+  }
+
+  document.querySelectorAll("[data-deposit-goal]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const g = (snapshot.goals || []).find((item) => item.id === btn.dataset.depositGoal);
+      if (!g) return;
+      const res = await api(`/goals/${g.id}`, "PATCH", { current_amount: g.current_amount + 1000 });
+      snapshot = res.snapshot;
+      render();
+      showToast(`已為「${g.goal_name}」增加 NT$ 1,000 進度`);
+    });
+  });
+
+  // Edit Travel
+  const btnTravel = document.getElementById("btnEditTravel");
+  if (btnTravel) {
+    btnTravel.addEventListener("click", () => {
+      const tr = snapshot.budgets?.travel || {};
+      openModal(`
+        <h3>旅行模式設定</h3>
+        <form id="travelForm" class="stack">
+          <input id="trDest" value="${escapeHtml(tr.destination || "")}" placeholder="目的地" required />
+          <input id="trBudget" type="number" value="${tr.budget_amount || 35000}" placeholder="總旅費預算" required />
+          <input id="trCurr" value="${escapeHtml(tr.currency || "JPY")}" placeholder="幣別（如 JPY, TWD, USD）" required />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="trStart" type="date" value="${escapeHtml(tr.start_date || "")}" required />
+            <input id="trEnd" type="date" value="${escapeHtml(tr.end_date || "")}" required />
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">儲存旅費設定</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("travelForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await api("/budgets", "POST", {
+          travel: {
+            destination: document.getElementById("trDest").value.trim(),
+            budget_amount: Number(document.getElementById("trBudget").value),
+            currency: document.getElementById("trCurr").value.trim().toUpperCase(),
+            start_date: document.getElementById("trStart").value,
+            end_date: document.getElementById("trEnd").value,
+          },
+        });
+        snapshot = res.snapshot;
+        closeModal();
+        render();
+        showToast("已更新旅行預算");
+      };
+    });
+  }
+
+  // Piggy Bank
+  const btnPiggy = document.getElementById("btnAllocatePiggy");
+  if (btnPiggy) {
+    btnPiggy.addEventListener("click", async () => {
+      const nextPiggy = (snapshot.budgets?.piggy_bank_balance || 0) + 200;
+      const res = await api("/budgets", "POST", { piggy_bank_balance: nextPiggy });
+      snapshot = res.snapshot;
+      render();
+      showToast("已將 NT$ 200 撥入虛擬預算金庫");
+    });
+  }
+
+  // Chat & AI Proposals
+  const chatForm = document.getElementById("chatForm");
+  if (chatForm) {
+    const sendChat = async (text) => {
+      const res = await api("/agent/chat", "POST", { message: text });
+      pendingGoalDraft = res.goal_draft || null;
+      pendingExpenseDraft = res.expense_draft || null;
+      snapshot = res.snapshot;
+      render();
+      const box = document.getElementById("chatMessages");
+      if (box) box.scrollTop = box.scrollHeight;
+    };
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = "";
+      await sendChat(msg);
+    });
+
+    document.querySelectorAll("[data-quick-chat]").forEach((btn) => {
+      btn.addEventListener("click", () => sendChat(btn.dataset.quickChat));
+    });
+  }
+
+  const btnPropose = document.getElementById("btnProposeAdapt");
+  if (btnPropose) {
+    btnPropose.addEventListener("click", async () => {
+      const res = await api("/dashboard/propose", "POST", {});
+      snapshot = res.snapshot;
+      render();
+      showToast("已產生個人化儀表板建議");
+    });
+  }
+
+  const btnConfirmGoal = document.getElementById("btnConfirmGoalDraft");
+  if (btnConfirmGoal) {
+    btnConfirmGoal.addEventListener("click", async () => {
+      const res = await api("/goals", "POST", pendingGoalDraft);
+      pendingGoalDraft = null;
+      snapshot = res.snapshot;
+      render();
+      showToast("目標已建立並加入財務預報！");
+    });
+  }
+
+  const btnCancelGoal = document.getElementById("btnCancelGoalDraft");
+  if (btnCancelGoal) {
+    btnCancelGoal.addEventListener("click", () => {
+      pendingGoalDraft = null;
+      render();
+    });
+  }
+
+  const btnConfirmExp = document.getElementById("btnConfirmExpenseDraft");
+  if (btnConfirmExp) {
+    btnConfirmExp.addEventListener("click", async () => {
+      const res = await api("/transactions", "POST", pendingExpenseDraft);
+      pendingExpenseDraft = null;
+      snapshot = res.snapshot;
+      render();
+      showToast("已透過語意記帳完成紀錄！");
+    });
+  }
+
+  const btnCancelExp = document.getElementById("btnCancelExpenseDraft");
+  if (btnCancelExp) {
+    btnCancelExp.addEventListener("click", () => {
+      pendingExpenseDraft = null;
+      render();
+    });
+  }
+
+  const btnApply = document.getElementById("btnApplyProposal");
+  if (btnApply) {
+    btnApply.addEventListener("click", async () => {
+      const res = await api("/dashboard/apply", "POST", {});
+      snapshot = res.snapshot;
+      render();
+      showToast("已套用新儀表板（試用 3 天，可隨時復原）");
+    });
+  }
+
+  const btnModify = document.getElementById("btnModifyProposal");
+  if (btnModify) {
+    btnModify.addEventListener("click", () => {
+      const input = document.getElementById("chatInput");
+      if (input) {
+        input.value = "請幫我保留每日可用預算，再多顯示目標進度卡";
+        input.focus();
+      }
+    });
+  }
+
+  const btnReject = document.getElementById("btnRejectProposal");
+  if (btnReject) {
+    btnReject.addEventListener("click", async () => {
+      const res = await api("/dashboard/rollback", "POST", {});
+      snapshot = res.snapshot;
+      render();
+      showToast("已維持原本的儀表板設定");
+    });
+  }
+
+  const btnRollback = document.getElementById("btnRollbackDashboard");
+  if (btnRollback) {
+    btnRollback.addEventListener("click", async () => {
+      const res = await api("/dashboard/rollback", "POST", {});
+      snapshot = res.snapshot;
+      render();
+      showToast("已復原至上一版儀表板配置");
+    });
+  }
+
+  // Weekly Adaptation Trigger from Reviews View
+  const btnWeekly = document.getElementById("btnTriggerWeeklyAdapt");
+  if (btnWeekly) {
+    btnWeekly.addEventListener("click", async () => {
+      const res = await api("/dashboard/propose", "POST", {});
+      snapshot = res.snapshot;
+      currentView = "dashboard";
+      render();
+      showToast("已依本週紀錄產生調整提案，請確認");
+    });
+  }
+
+  // Garden Watering
+  const btnWaterDaily = document.getElementById("btnWaterDaily");
+  if (btnWaterDaily) {
+    btnWaterDaily.addEventListener("click", async () => {
+      const todayEventId = `daily_review_${snapshot.reviews?.date || "today"}`;
+      const res = await api("/rewards/claim", "POST", { event_id: todayEventId });
+      snapshot = res.snapshot;
+      render();
+      if (res.duplicate) showToast("今日回顧已經澆過水囉（防重複發放）");
+      else if (res.unlocked_plant) showToast(`🎉 解鎖新植物：${res.unlocked_plant}！`);
+      else showToast("完成今日回顧，植物成長 +1！");
+    });
+  }
+
+  const btnWaterDemo = document.getElementById("btnWaterDemo");
+  if (btnWaterDemo) {
+    btnWaterDemo.addEventListener("click", async () => {
+      const res = await api("/rewards/claim", "POST", { event_id: `demo_${Date.now()}` });
+      snapshot = res.snapshot;
+      render();
+      if (res.unlocked_plant) showToast(`🎉 集滿 7 次！解鎖新植物：${res.unlocked_plant}`);
+      else showToast("模擬新事件澆水成功 (+1)");
+    });
+  }
+
+  // Extras: Knowledge, Bank, Share Card
+  const btnKnow = document.getElementById("btnCompleteKnowledge");
+  if (btnKnow) {
+    btnKnow.addEventListener("click", async () => {
+      const res = await api("/knowledge", "POST", { topic: "什麼是「逐日現金流檢查」？", understanding: "high" });
+      await api("/rewards/claim", "POST", { event_id: `know_${Date.now()}` });
+      snapshot = await api("/state");
+      render();
+      showToast("已完成金融知識學習並獲得植物成長回饋！");
+    });
+  }
+
+  document.querySelectorAll("[data-mock-bank]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openModal(`
+        <h3>模擬銀行服務入口說明</h3>
+        <p class="muted"><strong>${escapeHtml(btn.dataset.mockBank)}</strong></p>
+        <p>此功能為 First Pay 與華南銀行未來對接的模擬情境展示。只有在您明確授權並確認後，才會導向正式金融服務或傳遞必要摘要，不會自動交易或讀取未授權資料。</p>
+        <div style="text-align:right;"><button class="btn btn-primary" id="closeModalBtn">了解</button></div>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+    });
+  });
+
+  const btnCopyShare = document.getElementById("btnCopyShareCard");
+  if (btnCopyShare) {
+    btnCopyShare.addEventListener("click", async () => {
+      const text = `我在 First Pay 的本月生活節奏：穩定記帳 ${snapshot.reviews?.monthly?.count || 0} 筆，理財花園培育「${snapshot.rewards?.current_plant}」中！`;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已複製不含個資的分享文案");
+      } catch {
+        showToast(text);
+      }
+    });
+  }
+
+  // Privacy & Reminders
+  const chkMem = document.getElementById("chkAiMemoryEnabled");
+  if (chkMem) {
+    chkMem.addEventListener("change", async () => {
+      snapshot = await api("/agent/memory", "PATCH", { data_source_policy: { ai_memory_enabled: chkMem.checked } });
+      showToast(chkMem.checked ? "已開啟 AI 個人記憶" : "已暫停 AI 記憶寫入");
+    });
+  }
+
+  const btnAddMem = document.getElementById("btnAddMemory");
+  if (btnAddMem) {
+    btnAddMem.addEventListener("click", () => {
+      openModal(`
+        <h3>新增個人記憶</h3>
+        <form id="memForm" class="stack">
+          <input id="mKey" placeholder="項目（例如：飲食習慣）" required />
+          <input id="mVal" placeholder="內容（例如：平日盡量控制在每日 350 元內）" required />
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">儲存</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("memForm").onsubmit = async (e) => {
+        e.preventDefault();
+        snapshot = await api("/agent/memory", "PATCH", {
+          action: "add",
+          key: document.getElementById("mKey").value.trim(),
+          value: document.getElementById("mVal").value.trim(),
+        });
+        closeModal();
+        render();
+        showToast("已新增個人記憶");
+      };
+    });
+  }
+
+  document.querySelectorAll("[data-edit-mem]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const m = (snapshot.agent_memory?.confirmed_preferences || []).find((x) => x.id === btn.dataset.editMem);
+      if (!m) return;
+      openModal(`
+        <h3>修改記憶：${escapeHtml(m.key)}</h3>
+        <form id="editMemForm" class="stack">
+          <input id="editMVal" value="${escapeHtml(m.value)}" required />
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">更新</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("editMemForm").onsubmit = async (e) => {
+        e.preventDefault();
+        snapshot = await api("/agent/memory", "PATCH", {
+          action: "update",
+          id: m.id,
+          value: document.getElementById("editMVal").value.trim(),
+        });
+        closeModal();
+        render();
+        showToast("已更新 AI 記憶");
+      };
+    });
+  });
+
+  document.querySelectorAll("[data-del-mem]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      snapshot = await api("/agent/memory", "PATCH", { action: "delete", id: btn.dataset.delMem });
+      render();
+      showToast("已刪除該筆 AI 記憶");
+    });
+  });
+
+  const remForm = document.getElementById("reminderForm");
+  if (remForm) {
+    remForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(remForm);
+      snapshot = await api("/profile", "PATCH", {
+        reminder_preferences: {
+          notification_enabled: fd.get("notification_enabled") === "on",
+          reminder_frequency: fd.get("reminder_frequency"),
+          morning_reminder_time: fd.get("morning_reminder_time"),
+          evening_reminder_time: fd.get("evening_reminder_time"),
+          weekly_review_enabled: fd.get("weekly_review_enabled") === "on",
+          monthly_review_enabled: fd.get("monthly_review_enabled") === "on",
+        },
+      });
+      render();
+      showToast("已更新早晚提醒設定");
+    });
+  }
+}
+
+/* 5-Step Onboarding Wizard (F01) */
+function startOnboardingWizard() {
+  let step = 1;
+  const formState = {
+    life_stage: "student",
+    finance_experience: "excel_simple",
+    top_question: "今天還能花多少",
+    reminder_frequency: "twice_daily",
+    available_balance: 18500,
+    expected_income: 12000,
+    next_income_date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+    budget_period: "monthly",
+    goal_name: "",
+    goal_target: "",
+  };
+
+  const renderStep = () => {
+    if (step === 1) {
+      openModal(`
+        <div class="badge">步驟 1 / 5 · 認識 First Pay</div>
+        <h2 style="margin:8px 0;">first pay.</h2>
+        <p class="muted">生活在變，銀行也應該跟著你變。我們提供四種共用同一份帳本的模式：</p>
+        <div class="stack" style="margin:12px 0;font-size:0.86rem;">
+          <div>🏠 <strong>日常模式</strong>：每天告訴你今天還能花多少</div>
+          <div>✈️ <strong>旅行模式</strong>：旅費與剩餘天數獨立計算</div>
+          <div>🎯 <strong>目標模式</strong>：拆解生活計畫的資金缺口</div>
+          <div>✨ <strong>AI 專屬模式</strong>：隨生活變化動態調整你的儀表板</div>
+        </div>
+        <div class="row-between">
+          <button class="btn" id="obSkip">跳過直接體驗</button>
+          <button class="btn btn-primary" id="obNext">開始設定（約 4 分鐘）</button>
+        </div>
+      `);
+    } else if (step === 2) {
+      openModal(`
+        <div class="badge">步驟 2 / 5 · 認識你（4 題快速探索）</div>
+        <div class="stack" style="margin:12px 0;">
+          <label><span class="muted">1. 目前人生階段（必填）</span>
+            <select id="obStage">
+              <option value="student">大學生 / 研究生</option>
+              <option value="fresh_grad">社會新鮮人</option>
+              <option value="freelancer">自由工作者</option>
+            </select>
+          </label>
+          <label><span class="muted">2. 平常怎麼管理錢？</span>
+            <select id="obExp">
+              <option value="excel_simple">Excel 或簡單記帳</option>
+              <option value="none">很少記帳，常不知錢花去哪</option>
+              <option value="app_user">用過記帳 App 但覺得太繁瑣</option>
+            </select>
+          </label>
+          <label><span class="muted">3. 最想知道財務的哪一件事？</span>
+            <select id="obTopQ">
+              <option value="今天還能花多少">今天還能花多少</option>
+              <option value="月底會不會透支">月底會不會透支</option>
+              <option value="目標何時能達成">目標何時能達成</option>
+            </select>
+          </label>
+          <label><span class="muted">4. 希望銀行多主動提醒你？</span>
+            <select id="obFreq">
+              <option value="twice_daily">早晚各一次溫和提醒</option>
+              <option value="once_daily">每日一次</option>
+              <option value="weekly">每週一次就好</option>
+            </select>
+          </label>
+        </div>
+        <div class="row-between">
+          <button class="btn" id="obPrev">上一步</button>
+          <button class="btn btn-primary" id="obNext">下一步</button>
+        </div>
+      `);
+    } else if (step === 3) {
+      openModal(`
+        <div class="badge">步驟 3 / 5 · 建立初始預算</div>
+        <div class="stack" style="margin:12px 0;">
+          <label><span class="muted">目前可動用資金（NT$，計算預報必填）</span>
+            <input id="obBal" type="number" value="${formState.available_balance}" />
+          </label>
+          <label><span class="muted">預計下次收入金額（選填）</span>
+            <input id="obInc" type="number" value="${formState.expected_income}" />
+          </label>
+          <label><span class="muted">下次入帳日（選填）</span>
+            <input id="obIncDate" type="date" value="${formState.next_income_date}" />
+          </label>
+          <label><span class="muted">預算週期（必填）</span>
+            <select id="obPeriod">
+              <option value="monthly">每月</option>
+              <option value="weekly">每週</option>
+              <option value="payday">依發薪日週期</option>
+            </select>
+          </label>
+        </div>
+        <div class="row-between">
+          <button class="btn" id="obPrev">上一步</button>
+          <button class="btn btn-primary" id="obNext">下一步</button>
+        </div>
+      `);
+    } else if (step === 4) {
+      openModal(`
+        <div class="badge">步驟 4 / 5 · 建立生活目標（選填）</div>
+        <p class="muted">有什麼最近想完成的小計畫嗎？之後也可以隨時補充。</p>
+        <div class="stack" style="margin:12px 0;">
+          <input id="obGoalName" placeholder="例如：購買網球拍、日本畢旅（可留空跳過）" value="${escapeHtml(formState.goal_name)}" />
+          <input id="obGoalTarget" type="number" placeholder="需要多少錢（NT$）" value="${escapeHtml(formState.goal_target)}" />
+        </div>
+        <div class="row-between">
+          <button class="btn" id="obPrev">上一步</button>
+          <button class="btn btn-primary" id="obNext">下一步</button>
+        </div>
+      `);
+    } else {
+      openModal(`
+        <div class="badge">步驟 5 / 5 · 提醒設定與生成日常儀表板</div>
+        <p class="muted">我們已為你準備好日常模式儀表板，預設早上 08:00 給預報、晚上 21:00 簡單回顧。</p>
+        <div style="background:var(--surface-elevated);padding:12px;border-radius:10px;margin:12px 0;">
+          <div>可動用資金：<strong>${fmtMoney(formState.available_balance)}</strong></div>
+          <div>預計入帳：<strong>${fmtMoney(formState.expected_income)}</strong>（${escapeHtml(formState.next_income_date)}）</div>
+          <div>提醒節奏：<strong>${escapeHtml(formState.reminder_frequency)}</strong></div>
+        </div>
+        <div class="row-between">
+          <button class="btn" id="obPrev">上一步</button>
+          <button class="btn btn-primary" id="obFinish">完成並進入日常儀表板</button>
+        </div>
+      `);
+    }
+
+    const skip = document.getElementById("obSkip");
+    if (skip) skip.onclick = closeModal;
+    const prev = document.getElementById("obPrev");
+    if (prev) prev.onclick = () => { step -= 1; renderStep(); };
+    const next = document.getElementById("obNext");
+    if (next) {
+      next.onclick = () => {
+        if (step === 2) {
+          formState.life_stage = document.getElementById("obStage").value;
+          formState.finance_experience = document.getElementById("obExp").value;
+          formState.top_question = document.getElementById("obTopQ").value;
+          formState.reminder_frequency = document.getElementById("obFreq").value;
+        } else if (step === 3) {
+          formState.available_balance = Number(document.getElementById("obBal").value || 0);
+          formState.expected_income = Number(document.getElementById("obInc").value || 0);
+          formState.next_income_date = document.getElementById("obIncDate").value;
+          formState.budget_period = document.getElementById("obPeriod").value;
+        } else if (step === 4) {
+          formState.goal_name = document.getElementById("obGoalName").value.trim();
+          formState.goal_target = document.getElementById("obGoalTarget").value;
+        }
+        step += 1;
+        renderStep();
+      };
+    }
+    const finish = document.getElementById("obFinish");
+    if (finish) {
+      finish.onclick = async () => {
+        snapshot = await api("/profile", "PATCH", {
+          onboarding_completed: true,
+          life_stage: formState.life_stage,
+          finance_experience: formState.finance_experience,
+          available_balance: formState.available_balance,
+          expected_income: formState.expected_income,
+          next_income_date: formState.next_income_date,
+          budget_period: formState.budget_period,
+          onboarding_answers: { top_question: formState.top_question },
+          reminder_preferences: { reminder_frequency: formState.reminder_frequency },
+        });
+        if (formState.goal_name && Number(formState.goal_target) > 0) {
+          const gRes = await api("/goals", "POST", {
+            goal_name: formState.goal_name,
+            target_amount: Number(formState.goal_target),
+            current_amount: 0,
+            duration_months: 3,
+          });
+          snapshot = gRes.snapshot;
+        }
+        closeModal();
+        currentView = "dashboard";
+        render();
+        showToast("歡迎來到 First Pay！你的日常儀表板已就緒");
+      };
+    }
+  };
+  renderStep();
+}
+
+function showMorningLoopModal() {
+  const f = snapshot.forecast || {};
+  const tip = (f.proactive_tips || [])[0]?.message || "今天也要安心安排生活！";
+  openModal(`
+    <div class="badge">☀️ 早晨財務預報 · ${escapeHtml(snapshot.profile?.reminder_preferences?.morning_reminder_time || "08:00")}</div>
+    <h3 style="margin:10px 0;">早安！這是你今天的財務預報</h3>
+    <div class="stack" style="margin:12px 0;">
+      <div class="row-between"><span>今日可用預算</span><strong>${fmtMoney(f.today_remaining_budget || 0, f.currency)}</strong></div>
+      <div class="row-between"><span>預報狀態</span><strong>${escapeHtml(f.weather_label || "")}</strong></div>
+      <div class="row-between"><span>下次入帳</span><span>${escapeHtml(f.next_income_date || "未設定")}（${fmtMoney(f.expected_income || 0)}）</span></div>
+      <div style="background:var(--surface-elevated);padding:10px;border-radius:10px;">${escapeHtml(tip)}</div>
+    </div>
+    <div style="text-align:right;"><button class="btn btn-primary" id="closeModalBtn">我知道了</button></div>
+  `);
+  document.getElementById("closeModalBtn").onclick = closeModal;
+}
+
+function showEveningLoopModal() {
+  const d = snapshot.reviews?.daily || {};
+  openModal(`
+    <div class="badge">🌙 晚間回顧 · ${escapeHtml(snapshot.profile?.reminder_preferences?.evening_reminder_time || "21:00")}</div>
+    <h3 style="margin:10px 0;">今天過得怎麼樣？</h3>
+    <div class="stack" style="margin:12px 0;">
+      <div class="row-between"><span>今日支出總計</span><strong>${fmtMoney(d.total_expense || 0)}</strong></div>
+      <div class="row-between"><span>今日剩餘預算</span><strong>${fmtMoney(d.today_remaining_budget || 0)}</strong></div>
+      <div class="row-between"><span>今日記帳筆數</span><span>${d.count || 0} 筆</span></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn" id="closeModalBtn">先這樣</button>
+      <button class="btn btn-primary" id="btnEveningWater">確認回顧並去澆水 🌱</button>
+    </div>
+  `);
+  document.getElementById("closeModalBtn").onclick = closeModal;
+  document.getElementById("btnEveningWater").onclick = async () => {
+    const res = await api("/rewards/claim", "POST", { event_id: `daily_review_${snapshot.reviews?.date || "today"}` });
+    snapshot = res.snapshot;
+    closeModal();
+    currentView = "garden";
+    render();
+    showToast(res.duplicate ? "今天已經澆過水囉！" : "已完成晚間回顧並獲得植物成長 +1！");
+  };
+}
+
+async function init() {
+  snapshot = await api("/state");
+
+  // Topbar Global Controls
+  document.getElementById("btnViewportToggle").addEventListener("click", () => {
+    document.getElementById("appShell").classList.toggle("mobile-preview");
+  });
+  document.getElementById("btnMorningLoop").addEventListener("click", showMorningLoopModal);
+  document.getElementById("btnEveningLoop").addEventListener("click", showEveningLoopModal);
+  document.getElementById("btnStartOnboarding").addEventListener("click", startOnboardingWizard);
+  document.getElementById("btnResetDemo").addEventListener("click", async () => {
+    snapshot = await api("/demo/reset", "POST", { mode: "seed" });
+    pendingGoalDraft = null;
+    pendingExpenseDraft = null;
+    currentView = "dashboard";
+    render();
+    showToast("已重置為預設 7 天 Demo 狀態");
+  });
+
+  // Mode Tabs (0-Token instant switch)
+  document.querySelectorAll(".mode-tab").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      snapshot = await api("/mode", "POST", { mode: btn.dataset.mode });
+      selectedCategory = null;
+      currentView = "dashboard";
+      render();
+    });
+  });
+
+  // Section Nav
+  document.querySelectorAll(".nav-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentView = btn.dataset.view;
+      render();
+    });
+  });
+
+  // Close modal on backdrop click
+  document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+    if (e.target.id === "modalBackdrop") closeModal();
+  });
+
+  render();
+}
+
+init();

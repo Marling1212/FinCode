@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>first pay. — 生活在變，銀行也應該跟著你變</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo">first pay.</span>
+        <span class="brand-tagline">生活在變，銀行也應該跟著你變</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnMorningLoop" class="btn btn-sm" title="模擬早晨 08:00 推播">☀️ 早晨預報</button>
+        <button id="btnEveningLoop" class="btn btn-sm" title="模擬晚間 21:00 回顧">🌙 晚間回顧</button>
+        <button id="btnViewportToggle" class="btn btn-sm">📱 手機／大螢幕切換</button>
+        <button id="btnStartOnboarding" class="btn btn-sm">✨ 體驗 Onboarding</button>
+        <button id="btnResetDemo" class="btn btn-sm">↺ 重置 Demo</button>
+      </div>
+    </header>
+
+    <!-- Four Dashboard Modes (F02) -->
+    <nav class="mode-bar" aria-label="四大模式切換">
+      <button class="mode-tab active" data-mode="daily">
+        <strong>日常 Daily</strong>
+        <span>今天還能花多少</span>
+      </button>
+      <button class="mode-tab" data-mode="travel">
+        <strong>旅行 Travel</strong>
+        <span>旅費夠不夠用到最後</span>
+      </button>
+      <button class="mode-tab" data-mode="goal">
+        <strong>目標 Goal</strong>
+        <span>完成計畫需要多少</span>
+      </button>
+      <button class="mode-tab" data-mode="ai_custom">
+        <strong>AI 專屬 My AI</strong>
+        <span id="aiModeSub">動態組合元件</span>
+      </button>
+    </nav>
+
+    <!-- Sub-Navigation -->
+    <div class="section-nav">
+      <button class="nav-pill active" data-view="dashboard">🏠 儀表板與 AI 對話</button>
+      <button class="nav-pill" data-view="reviews">📊 每日／週／月回顧</button>
+      <button class="nav-pill" data-view="garden">🌱 我的理財花園</button>
+      <button class="nav-pill" data-view="extras">🎓 知識樹・銀行入口・分享卡</button>
+      <button class="nav-pill" data-view="privacy">🛡️ 記憶與隱私設定</button>
+    </div>
+
+    <!-- Main Content Area -->
+    <main id="mainContent"></main>
+  </div>
+
+  <!-- Onboarding / Morning-Evening Loop Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div id="modalCard" class="modal-card"></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
