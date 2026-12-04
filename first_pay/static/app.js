@@ -2,9 +2,9 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js";
-import { bindJourneyEvents, renderJourneyView } from "./journey.js";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204";
+import { bindJourneyEvents, renderJourneyView } from "./journey.js?v=20261204";
 
 let snapshot = null;
 let currentView = "journey";
