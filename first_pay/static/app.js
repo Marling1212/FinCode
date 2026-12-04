@@ -2,12 +2,12 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204h";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204h";
-import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204h";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204k";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204k";
+import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204k";
 import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204d";
 import { bindBudgetlyEvents, renderBudgetlyView } from "./budgetly.js?v=20261204e";
-import { isStaticHost, localApi } from "./local_engine.js?v=20261204h";
+import { isStaticHost, localApi } from "./local_engine.js?v=20261204k";
 
 let snapshot = null;
 let currentView = "dashboard";

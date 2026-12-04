@@ -37,19 +37,28 @@ export function renderWidget(widgetId, snapshot, actions) {
   switch (widgetId) {
     case "daily_budget": {
       const currency = forecast.currency || "TWD";
-      const monthlyAvail = forecast.available_balance ?? snapshot.budgets?.daily?.available_balance ?? 0;
+      const todaySpent = forecast.today_spent ?? 0;
+      const dailyLimit = forecast.daily_available_budget ?? 0;
+      const spentPct = dailyLimit > 0 ? Math.round((todaySpent / dailyLimit) * 100) : 0;
       const recentTx = (snapshot.transactions || []).slice(0, 4);
       const selectedCat = actions.getSelectedCategory(categories[0]);
       return `
         <section class="card card-wide" data-widget="daily_budget">
           <div class="card-header">
-            <span class="card-title">極簡記帳 · 本月生活費</span>
-            <span class="badge">3 次操作內完成</span>
+            <span class="card-title">極簡記帳 · 今日花費</span>
           </div>
-          <div class="big-number" style="color:${monthlyAvail < 0 ? "var(--danger)" : "var(--text)"}">
-            ${fmtMoney(monthlyAvail, currency)}
+          <div class="big-number" style="color:${dailyLimit > 0 && todaySpent > dailyLimit ? "var(--danger)" : "var(--text)"}">
+            ${fmtMoney(todaySpent, currency)}
           </div>
-          <div class="muted">本月生活費可動用餘額（記帳後即時扣除）</div>
+          <div style="margin:6px 0 4px;">
+            <div class="row-between" style="font-size:0.8rem;margin-bottom:5px;">
+              <span class="muted">今日花費 ／ 每日可用額度</span>
+              <strong>${fmtMoney(todaySpent, currency)} / ${fmtMoney(dailyLimit, currency)}（${spentPct}%）</strong>
+            </div>
+            <div class="progress-track" style="height:10px;">
+              <div class="progress-fill" style="width:${Math.min(100, spentPct)}%;background:${dailyLimit > 0 && todaySpent > dailyLimit ? "var(--danger)" : "var(--primary)"};"></div>
+            </div>
+          </div>
           <form id="quickExpenseForm" class="stack" style="margin-top:12px;">
             <div style="display:flex;gap:8px;align-items:center;">
               <input id="quickAmountInput" type="number" min="1" step="1" placeholder="剛剛花了多少？（例如 120）" required style="flex:1;" />
@@ -107,7 +116,7 @@ export function renderWidget(widgetId, snapshot, actions) {
             <div class="row-between"><span class="muted">目前可用資金 (A)</span><span>${fmtMoney(f.A_available_balance)}</span></div>
             <div class="row-between"><span class="muted">預計入帳 (I)</span><span>+${fmtMoney(f.I_confirmed_income)}</span></div>
             <div class="row-between"><span class="muted">未付必要支出 (E)</span><span>-${fmtMoney(f.E_unpaid_essentials)}</span></div>
-            <div class="row-between"><span class="muted">目標預留 (G)</span><span>-${fmtMoney(f.G_goal_reserve)}</span></div>
+            <div class="row-between"><span class="muted">幫目標先留起來的錢</span><span>-${fmtMoney(f.G_goal_reserve)}</span></div>
             <div class="row-between" style="border-top:1px solid var(--border);padding-top:6px;font-weight:700;">
               <span>可自由使用預算 (B)</span>
               <span>${fmtMoney(f.B_free_budget, forecast.currency)}</span>

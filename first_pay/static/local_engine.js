@@ -4,11 +4,11 @@
  * with zero backend dependency, mirroring the Python finance & NLU engines.
  */
 
-const STORAGE_KEY = "fp_local_state_v1";
+const STORAGE_KEY = "fp_local_state_v2";
 const MAX_AMOUNT = 10_000_000;
 
 export const WIDGET_CATALOG = {
-  daily_budget: { title: "每日預算卡", description: "今日剩餘可用金額" },
+  daily_budget: { title: "今日花費卡", description: "今日花費與極簡記帳" },
   income_schedule: { title: "入帳卡", description: "收入金額與日期" },
   expense_categories: { title: "消費分類卡", description: "自訂分類及支出" },
   cashflow_forecast: { title: "財務預報卡", description: "未來金流及資金缺口" },
