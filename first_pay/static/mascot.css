@@ -5,7 +5,7 @@
 .fp-floating-mascot {
   position: fixed;
   right: 18px;
-  bottom: 16px;
+  bottom: 64px;
   width: 260px;
   height: 132px;
   z-index: 45;
@@ -238,7 +238,7 @@
     width: 196px;
     height: 112px;
     right: 10px;
-    bottom: 10px;
+    bottom: 60px;
   }
   .mascot-stage-hint {
     max-width: 145px;
