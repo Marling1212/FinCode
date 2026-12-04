@@ -2806,3 +2806,62 @@ html.large-plain .chip { min-height: 44px; }
   padding: 12px 14px;
 }
 .demo-console-list .menu-item:hover { background: var(--primary-soft); }
+
+
+/* Goal card refinements (reduced red, green completion, "..." menu, info tooltip) */
+.goal-item-card {
+  background: var(--surface-elevated);
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.badge-green {
+  background: #e6f4ee;
+  border-color: #b7dccb;
+  color: #157a52;
+}
+
+.badge-neutral {
+  background: #ffffff;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.goal-more-menu {
+  position: relative;
+}
+
+.goal-more-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.goal-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.goal-more-panel {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 4px;
+  min-width: 112px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  z-index: 15;
+  box-shadow: 0 6px 18px rgba(58, 26, 30, 0.12);
+}
+
+.info-tip-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  cursor: help;
+}

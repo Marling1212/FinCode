@@ -188,6 +188,7 @@ export function renderWidget(widgetId, snapshot, actions) {
 
     case "goal_progress": {
       const goals = snapshot.goals || [];
+      const expandedSet = actions.getExpandedGoals ? actions.getExpandedGoals() : new Set();
       return `
         <section class="card" data-widget="goal_progress">
           <div class="card-header">
@@ -199,29 +200,61 @@ export function renderWidget(widgetId, snapshot, actions) {
               ? `<div class="muted">尚未建立生活目標，可以直接點「+ 新增目標」或在右側對話框對吉祥物說！</div>`
               : `<div class="stack">
                   ${goals
-                    .map(
-                      (g) => `
-                    <div style="background:var(--surface-elevated);padding:10px;border-radius:10px;">
+                    .map((g) => {
+                      const reached = g.current_amount >= g.target_amount || g.progress_pct >= 100;
+                      const overAmt = Math.max(0, Math.round(g.current_amount - g.target_amount));
+                      const isExpanded = expandedSet.has(g.id);
+                      return `
+                    <div class="goal-item-card">
                       <div class="row-between">
                         <strong>${escapeHtml(g.goal_name)}</strong>
                         <span style="display:flex;align-items:center;gap:6px;">
-                          <span class="badge">${g.progress_pct}%</span>
-                          <button type="button" class="btn btn-ghost btn-sm" data-delete-goal="${escapeHtml(g.id)}" title="刪除目標">×</button>
+                          <span class="badge ${reached ? "badge-green" : "badge-neutral"}">${g.progress_pct}%</span>
+                          <details class="goal-more-menu">
+                            <summary class="btn btn-ghost btn-sm" aria-label="更多操作">⋯</summary>
+                            <div class="goal-more-panel">
+                              <button type="button" class="menu-item" data-delete-goal="${escapeHtml(g.id)}">刪除目標</button>
+                            </div>
+                          </details>
                         </span>
                       </div>
                       <div class="progress-track" style="margin:8px 0;">
-                        <div class="progress-fill" style="width:${g.progress_pct}%"></div>
+                        <div class="progress-fill" style="width:${Math.min(100, g.progress_pct)}%;background:#157a52;"></div>
                       </div>
-                      <div class="row-between muted">
-                        <span>已存 ${fmtMoney(g.current_amount)} / ${fmtMoney(g.target_amount)}</span>
-                        <span>缺口 ${fmtMoney(g.remaining_gap)}（約 ${fmtMoney(g.monthly_required)}/月）</span>
-                      </div>
-                      <div style="margin-top:8px;display:flex;gap:6px;align-items:center;">
-                        <input type="number" min="1" step="100" value="1000" placeholder="輸入金額" data-deposit-input="${escapeHtml(g.id)}" style="width:110px;padding:4px 8px;" />
-                        <button type="button" class="btn btn-sm btn-primary" data-deposit-goal="${escapeHtml(g.id)}">存入</button>
-                      </div>
-                    </div>`
-                    )
+                      ${
+                        reached
+                          ? `<div style="font-size:0.9rem;font-weight:700;color:#157a52;margin-bottom:8px;">
+                               已達成${overAmt > 0 ? `，超出 ${fmtMoney(overAmt)}` : ""}
+                             </div>
+                             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                               <button type="button" class="btn btn-sm" data-transfer-piggy="${escapeHtml(g.id)}">轉入金庫</button>
+                               <button type="button" class="btn btn-sm" data-archive-goal="${escapeHtml(g.id)}">封存目標</button>
+                             </div>`
+                          : `<div class="stack" style="gap:4px;font-size:0.82rem;">
+                               <div class="row-between">
+                                 <span class="muted">已存 / 目標</span>
+                                 <strong style="font-variant-numeric:tabular-nums;">${fmtMoney(g.current_amount)} / ${fmtMoney(g.target_amount)}</strong>
+                               </div>
+                               <div class="row-between">
+                                 <span class="muted">距離目標缺口</span>
+                                 <span class="muted" style="font-variant-numeric:tabular-nums;">${fmtMoney(g.remaining_gap)}（約 ${fmtMoney(g.monthly_required)}/月）</span>
+                               </div>
+                             </div>
+                             <div style="margin-top:8px;">
+                               <button type="button" class="btn btn-sm" data-toggle-goal="${escapeHtml(g.id)}">${isExpanded ? "收起操作" : "＋／− 存入或取出"}</button>
+                             </div>
+                             ${
+                               isExpanded
+                                 ? `<div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                                      <input type="number" min="1" step="100" value="1000" placeholder="輸入金額" data-deposit-input="${escapeHtml(g.id)}" style="width:110px;padding:4px 8px;" />
+                                      <button type="button" class="btn btn-sm" data-deposit-goal="${escapeHtml(g.id)}">存入</button>
+                                      <button type="button" class="btn btn-sm" data-withdraw-goal="${escapeHtml(g.id)}">取出</button>
+                                    </div>`
+                                 : ""
+                             }`
+                      }
+                    </div>`;
+                    })
                     .join("")}
                 </div>`
           }
@@ -278,11 +311,13 @@ export function renderWidget(widgetId, snapshot, actions) {
         <section class="card" data-widget="piggy_bank">
           <div class="card-header">
             <span class="card-title">虛擬預算金庫</span>
-            <span class="card-sub">僅為預算管理紀錄</span>
+            <span class="card-sub" style="display:inline-flex;align-items:center;gap:4px;">
+              僅為預算管理紀錄
+              <span class="info-tip-icon" title="把沒花完的預算撥入虛擬金庫累積成就感，不會自動轉移銀行真實資金">ⓘ</span>
+            </span>
           </div>
-          <div class="big-number" style="font-size:1.6rem;">${fmtMoney(piggy)}</div>
-          <div class="muted" style="margin-bottom:10px;">把沒花完的每日剩餘預算撥入虛擬金庫，累積成就感（不會自動轉移銀行真實資金）。</div>
-          <button class="btn btn-sm btn-primary" id="btnAllocatePiggy">撥入今日剩餘 NT$ 200 到金庫</button>
+          <div class="big-number" style="font-size:1.6rem;margin-bottom:10px;">${fmtMoney(piggy)}</div>
+          <button class="btn btn-sm" id="btnAllocatePiggy">撥入今日剩餘 NT$ 200 到金庫</button>
         </section>
       `;
     }

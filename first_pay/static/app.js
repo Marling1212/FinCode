@@ -2,12 +2,12 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204n";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204n";
-import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204n";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204r";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204r";
+import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204r";
 import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204q";
 import { bindBudgetlyEvents, renderBudgetlyView } from "./budgetly.js?v=20261204e";
-import { isStaticHost, localApi } from "./local_engine.js?v=20261204n";
+import { isStaticHost, localApi } from "./local_engine.js?v=20261204r";
 
 let snapshot = null;
 let currentView = "dashboard";
@@ -16,6 +16,7 @@ let offlineMode = false;
 let selectedCategory = null;
 let pendingGoalDraft = null;
 let pendingExpenseDraft = null;
+const expandedGoals = new Set();
 let pendingMascotHappy = false;
 let isMascotLoading = false;
 let mascotMemoryOpen = false;
@@ -197,6 +198,7 @@ function renderDashboardView() {
       renderWidget(wId, snapshot, {
         getSelectedCategory: (fallback) => selectedCategory || fallback,
         getBriefPlain: (title) => briefPlainByTitle[title] || null,
+        getExpandedGoals: () => expandedGoals,
       })
     )
     .join("");
@@ -538,6 +540,15 @@ function bindViewEvents() {
     });
   }
 
+  document.querySelectorAll("[data-toggle-goal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.toggleGoal;
+      if (expandedGoals.has(id)) expandedGoals.delete(id);
+      else expandedGoals.add(id);
+      render();
+    });
+  });
+
   document.querySelectorAll("[data-deposit-goal]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const g = (snapshot.goals || []).find((item) => item.id === btn.dataset.depositGoal);
@@ -547,17 +558,70 @@ function bindViewEvents() {
       const res = await api(`/goals/${g.id}`, "PATCH", { current_amount: g.current_amount + depositAmt });
       snapshot = res.snapshot;
       render();
-      showToast(`已為「${g.goal_name}」增加 ${fmtMoney(depositAmt)} 進度`);
+      showToast(`已為「${g.goal_name}」存入 ${fmtMoney(depositAmt)}`);
+    });
+  });
+
+  document.querySelectorAll("[data-withdraw-goal]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const g = (snapshot.goals || []).find((item) => item.id === btn.dataset.withdrawGoal);
+      if (!g) return;
+      const inputEl = document.querySelector(`[data-deposit-input="${g.id}"]`);
+      const amt = Math.max(1, Number(inputEl?.value || 1000));
+      const nextAmt = Math.max(0, g.current_amount - amt);
+      const res = await api(`/goals/${g.id}`, "PATCH", { current_amount: nextAmt });
+      snapshot = res.snapshot;
+      render();
+      showToast(`已從「${g.goal_name}」取出 ${fmtMoney(amt)}`);
+    });
+  });
+
+  document.querySelectorAll("[data-transfer-piggy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const g = (snapshot.goals || []).find((item) => item.id === btn.dataset.transferPiggy);
+      if (!g) return;
+      const addAmt = Math.max(0, Math.round(g.current_amount));
+      const nextPiggy = (snapshot.budgets?.piggy_bank_balance || 0) + addAmt;
+      await api("/budgets", "POST", { piggy_bank_balance: nextPiggy });
+      const res = await api(`/goals/${g.id}`, "DELETE");
+      snapshot = res.snapshot;
+      render();
+      showToast(`已將「${g.goal_name}」${fmtMoney(addAmt)} 轉入虛擬預算金庫並封存`);
+    });
+  });
+
+  document.querySelectorAll("[data-archive-goal]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const g = (snapshot.goals || []).find((item) => item.id === btn.dataset.archiveGoal);
+      if (!g) return;
+      const res = await api(`/goals/${g.id}`, "DELETE");
+      snapshot = res.snapshot;
+      render();
+      showToast(`已封存達成的目標「${g.goal_name}」`);
     });
   });
 
   document.querySelectorAll("[data-delete-goal]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const id = btn.dataset.deleteGoal;
-      const res = await api(`/goals/${id}`, "DELETE");
-      snapshot = res.snapshot;
-      render();
-      showToast("已刪除該生活目標");
+    btn.addEventListener("click", () => {
+      const g = (snapshot.goals || []).find((item) => item.id === btn.dataset.deleteGoal);
+      if (!g) return;
+      openModal(`
+        <h3>刪除生活目標</h3>
+        <p class="muted">確定要刪除「<strong>${escapeHtml(g.goal_name)}</strong>」嗎？刪除後將從進度清單移除。</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+          <button type="button" class="btn" id="closeModalBtn">取消</button>
+          <button type="button" class="btn btn-primary" id="confirmDeleteGoalBtn">確認刪除</button>
+        </div>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("confirmDeleteGoalBtn").onclick = async () => {
+        const res = await api(`/goals/${g.id}`, "DELETE");
+        snapshot = res.snapshot;
+        expandedGoals.delete(g.id);
+        closeModal();
+        render();
+        showToast("已刪除該生活目標");
+      };
     });
   });
 
