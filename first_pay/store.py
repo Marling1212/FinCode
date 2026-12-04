@@ -35,7 +35,7 @@ WIDGET_CATALOG = {
 DEFAULT_MODE_CONFIGS = {
     "daily": {
         "mode": "daily",
-        "widgets": ["daily_budget", "cashflow_forecast", "expense_categories", "income_schedule", "daily_summary", "agent_insight"],
+        "widgets": ["daily_budget", "cashflow_forecast", "agent_insight"],
         "categories": ["吃的", "穿的", "其他"],
     },
     "travel": {

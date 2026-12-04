@@ -234,6 +234,44 @@ def compute_portfolio_summary(portfolio: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# Plain-language copy (no jargon, no figures, no buy/sell advice). Used when AI is unavailable
+# and as the baseline the AI explanation must stay consistent with.
+PLAIN_TEXT_BY_INDUSTRY: dict[str, str] = {
+    "Semiconductors": "做晶片的公司最近訂單還是很多，工廠都忙得很滿。你持有的台積電和 0050 會受這類消息影響，但訂單多不代表股價一定會漲，也可能下跌。",
+    "Sportswear": "運動品牌最近在清掉賣不完的庫存。這會影響品牌和幫它們做鞋的工廠能賺多少。這是幫你認識這個行業，不是叫你買或賣。",
+    "Consumer Tech": "手機、手錶這類產品，賺的錢有一部分來自每月訂閱的服務。你持有的 Apple 可能受這種變化影響，影響多大目前還很難說。",
+    "Broad Market ETF": "年底很多基金會調整它們買的股票，也會發放配息。你持有的 0050 可能受影響。這是每年例行的調整，短期上下波動很常見。",
+}
+DEFAULT_PLAIN_TEXT = "這則消息可能影響你關注的公司，但實際影響多大還不確定，建議先當成認識市場的參考。"
+
+DISCOVERY_LESSONS: dict[str, list[str]] = {
+    "disc_sportswear": [
+        "運動品牌像是負責設計和行銷的公司，很多鞋子其實是別的工廠幫忙做的。",
+        "庫存就是還沒賣掉的貨。堆太多就得打折，賺的錢會變少。",
+        "景氣不好時大家會少買運動用品，所以這個行業有起有落，不是穩定一路向上。",
+    ],
+    "disc_consumer": [
+        "日常吃的喝的，不管景氣好壞大家都要買，所以收入通常比較穩定。",
+        "有名的品牌可以賣得比較貴，這叫做有定價能力。",
+        "喜歡某個品牌，不等於它的股票適合你，這是兩件不同的事。",
+    ],
+    "disc_etf": [
+        "ETF 像一籃子股票，買一份就同時持有很多家公司。",
+        "不把雞蛋放在同一個籃子，單一公司出問題時，對你的影響比較小。",
+        "分散不等於不會虧，整個市場下跌時，ETF 也會跟著下跌。",
+    ],
+    "disc_semi": [
+        "手機、電腦、汽車裡都有晶片，所以晶片公司的生意跟很多產業連在一起。",
+        "蓋晶片工廠要花非常多錢，所以只有少數幾家公司做得起。",
+        "晶片需求會有淡旺季，賺得多的時候和少的時候落差可能很大。",
+    ],
+    "disc_tech": [
+        "現在很多科技公司除了賣產品，也靠訂閱和服務持續收錢。",
+        "收入來源越分散，單一產品賣不好時受的衝擊越小。",
+        "科技公司的消息變化很快，價格上下波動也可能比較大。",
+    ],
+}
+
 def build_investment_brief(state: dict[str, Any]) -> dict[str, Any]:
     """Build up to 3 curated investment brief items based on holdings, watchlist & interests."""
     portfolio = state.get("portfolio", {})
@@ -257,7 +295,10 @@ def build_investment_brief(state: dict[str, Any]) -> dict[str, Any]:
         scored.append((score, item))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    top_items = [x[1] for x in scored[:3]]
+    top_items = [
+        {**x[1], "plain_text": PLAIN_TEXT_BY_INDUSTRY.get(x[1]["industry"], DEFAULT_PLAIN_TEXT)}
+        for x in scored[:3]
+    ]
     return {
         "type": "investment_brief",
         "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -319,8 +360,38 @@ def generate_investment_discovery(state: dict[str, Any]) -> dict[str, Any]:
             "estimated_minutes": 5,
         }
     )
-
+    fillers = [
+        {
+            "topic_id": "disc_semi",
+            "title": "晶片公司是怎麼賺錢的？",
+            "industry": "Semiconductors",
+            "category": "產業分析",
+            "reason": "你的模擬持倉裡有台積電，可以從它認識這個產業（僅作學習，不代表投資建議）",
+            "related_companies": ["2330 台積電"],
+            "learning_objectives": ["晶片為什麼到處都用得到", "為什麼只有少數公司做得起", "淡旺季會讓賺錢起伏"],
+            "estimated_minutes": 5,
+        },
+        {
+            "topic_id": "disc_tech",
+            "title": "手機公司為什麼也在做訂閱服務？",
+            "industry": "Consumer Tech",
+            "category": "企業財務報表",
+            "reason": "你的模擬持倉裡有 Apple，可以從日常用的產品認識公司（僅作學習，不代表投資建議）",
+            "related_companies": ["AAPL Apple"],
+            "learning_objectives": ["產品收入與服務收入的差別", "收入來源分散的好處", "科技股波動為什麼比較大"],
+            "estimated_minutes": 5,
+        },
+    ]
+    have = {t["topic_id"] for t in topics}
+    for f in fillers:
+        if len(topics) >= 3:
+            break
+        if f["topic_id"] not in have:
+            topics.append(f)
+    topics = topics[:3]
+    for t in topics:
+        t["lesson"] = DISCOVERY_LESSONS.get(t["topic_id"], [])
     return {
-        "topics": topics[:3],
+        "topics": topics,
         "compliance_note": "消費興趣僅作為金融學習切入點，不構成個人投資適合度評估或買賣建議。",
     }

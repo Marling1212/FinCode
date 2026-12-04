@@ -16,14 +16,15 @@
       "goal_saving",
       "travel_control"
     ],
-    "available_balance": 18500,
+    "available_balance": 18300,
     "expected_income": 12000,
     "next_income_date": "2026-12-06",
     "budget_period": "monthly",
     "budget_amount": 15000,
     "category_preferences": [
       "吃的",
-      "穿的",
+      "交通",
+      "紀念品",
       "其他"
     ],
     "onboarding_answers": {
@@ -80,9 +81,30 @@
       "currency": "TWD",
       "status": "active",
       "source": "simulated"
+    },
+    {
+      "id": "goal_9264b50a",
+      "goal_name": "網球拍",
+      "target_amount": 15000,
+      "current_amount": 3000,
+      "duration_months": 3,
+      "target_date": null,
+      "currency": "TWD",
+      "status": "active",
+      "source": "manual"
     }
   ],
   "transactions": [
+    {
+      "id": "tx_2baca087",
+      "type": "expense",
+      "amount": 200,
+      "category": "吃的",
+      "note": "快速記帳",
+      "mode": "daily",
+      "timestamp": "2026-12-04T11:23:08",
+      "source": "manual"
+    },
     {
       "id": "tx_01",
       "type": "expense",
@@ -183,14 +205,91 @@
         "key": "介面深度",
         "value": "優先看今日可用預算與目標進度，不喜歡複雜圖表",
         "confirmed": true
+      },
+      {
+        "id": "mem_a904005e",
+        "key": "tennis_prep_budget_s",
+        "value": "準備網球比賽，希望分開檢視飲食與運動預算，並在三個月後購買球拍",
+        "confirmed": true
+      },
+      {
+        "id": "mem_fae61f01",
+        "key": "upcoming_travel",
+        "value": "準備去日本旅行七天，旅行期間需要旅行預算檢視",
+        "confirmed": true
       }
     ],
-    "adaptation_history": [],
+    "adaptation_history": [
+      {
+        "action": "apply",
+        "mode": "daily",
+        "reason": "你正在準備網球比賽，想分開檢視飲食與運動預算，也有購買球拍的目標。這個版面著重今日可用預算與目標進度，並維持簡單好讀。",
+        "widgets": [
+          "daily_budget",
+          "expense_categories",
+          "goal_progress",
+          "agent_insight"
+        ],
+        "timestamp": "2026-12-04T11:23:16"
+      },
+      {
+        "action": "rollback",
+        "mode": "daily",
+        "timestamp": "2026-12-04T11:23:16"
+      },
+      {
+        "action": "apply",
+        "mode": "travel",
+        "reason": "你準備去日本旅行，旅行期間的花費會和平常不同。我保留你偏好的簡單畫面，加上旅行預算，方便你隨時看今天還能花多少。",
+        "widgets": [
+          "travel_budget",
+          "daily_budget",
+          "goal_progress",
+          "agent_insight"
+        ],
+        "timestamp": "2026-12-04T11:23:23"
+      },
+      {
+        "action": "rollback",
+        "mode": "travel",
+        "timestamp": "2026-12-04T11:23:23"
+      }
+    ],
     "chat_history": [
       {
         "role": "assistant",
         "content": "早安！今天預計還有預算可以安心安排。如果有新的花費或生活計畫變動，隨時跟我說。",
         "timestamp": "2026-12-04T08:00:00"
+      },
+      {
+        "role": "user",
+        "content": "我最近在準備網球比賽，想把飲食跟運動預算分開看，三個月後要買 15,000 元球拍",
+        "timestamp": "2026-12-04T11:23:16"
+      },
+      {
+        "role": "assistant",
+        "content": "準備比賽辛苦啦！我幫你把飲食和運動的花費分開來看，也把球拍放進目標裡，首頁只留今日可用預算和目標進度，簡單清楚。要不要先試用看看？\n另外也算好了「網球球拍」目標草稿：還需要 NT$ 15,000（約每月 NT$ 5,000），確認後才會加入。",
+        "timestamp": "2026-12-04T11:23:16"
+      },
+      {
+        "role": "user",
+        "content": "準備去日本旅行七天",
+        "timestamp": "2026-12-04T11:23:23"
+      },
+      {
+        "role": "assistant",
+        "content": "日本旅行聽起來好期待呀！🌸 我幫你準備了一個旅行模式的畫面，保留你喜歡的極簡風格，只放旅行預算、今日可用預算和目標進度。要不要先試用看看？如果之後想設定旅費預算，再跟我說就可以囉～",
+        "timestamp": "2026-12-04T11:23:23"
+      },
+      {
+        "role": "user",
+        "content": "我想在三個月後買一支15,000元的網球拍，目前已經存了3,000元",
+        "timestamp": "2026-12-04T11:23:27"
+      },
+      {
+        "role": "assistant",
+        "content": "我幫你整理好了「網球拍」目標草稿：\n目標金額 NT$ 15,000、已準備 NT$ 3,000，還需要 NT$ 12,000（約每月 NT$ 4,000）。\n確認沒問題的話，點一下就可以加入你的目標與財務預報！",
+        "timestamp": "2026-12-04T11:23:27"
       }
     ]
   },
@@ -201,9 +300,6 @@
         "widgets": [
           "daily_budget",
           "cashflow_forecast",
-          "expense_categories",
-          "income_schedule",
-          "daily_summary",
           "agent_insight"
         ],
         "categories": [
@@ -324,6 +420,15 @@
   },
   "learning_records": [
     {
+      "topic_id": "disc_etf",
+      "topic_title": "ETF",
+      "category": "股票與 ETF",
+      "duration_minutes": 5,
+      "completed": true,
+      "understanding_status": "understood",
+      "completed_at": "2026-12-04T11:23:37"
+    },
+    {
       "topic_id": "know_1",
       "topic_title": "什麼是「可用預算」與「必要支出隔離」？",
       "category": "預算與儲蓄",
@@ -334,6 +439,12 @@
     }
   ],
   "knowledge_logs": [
+    {
+      "id": "disc_etf",
+      "topic": "ETF",
+      "understanding": "high",
+      "completed_at": "2026-12-04T11:23:37"
+    },
     {
       "id": "know_1",
       "topic": "什麼是「可用預算」與「必要支出隔離」？",

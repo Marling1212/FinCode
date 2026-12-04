@@ -8,13 +8,14 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+from datetime import date, timedelta
 import mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from bedrock_client import process_agent_chat, propose_dashboard_adaptation
+from bedrock_client import bedrock_status, explain_investment_brief, process_agent_chat, propose_dashboard_adaptation
 from finance_engine import compute_forecast, compute_goal_metrics, compute_reviews
 from market_adapter import (
     DEMO_NEWS_POOL,
@@ -131,13 +132,37 @@ class FirstPayHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _guarded(self, route: Any) -> None:
+        """Run a route; any unexpected error becomes a JSON 500 instead of a dropped connection."""
+        try:
+            route()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:  # noqa: BLE001
+            try:
+                self._send_json(500, {"error": f"server_error:{type(exc).__name__}"})
+            except Exception:  # noqa: BLE001
+                pass
+
     def do_GET(self) -> None:
+        self._guarded(self._route_GET)
+
+    def do_POST(self) -> None:
+        self._guarded(self._route_POST)
+
+    def do_PATCH(self) -> None:
+        self._guarded(self._route_PATCH)
+
+    def do_DELETE(self) -> None:
+        self._guarded(self._route_DELETE)
+
+    def _route_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
 
         if path == "/api/health":
-            self._send_json(200, {"ok": True, "service": "first_pay_v1"})
+            self._send_json(200, {"ok": True, "service": "first_pay_v1", "bedrock": bedrock_status()})
             return
         if path in ("/state", "/api/state"):
             mode = qs.get("mode", [None])[0]
@@ -197,7 +222,7 @@ class FirstPayHandler(BaseHTTPRequestHandler):
         # Serve frontend static files
         self._serve_static(path)
 
-    def do_POST(self) -> None:
+    def _route_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         body = self._read_json()
@@ -285,16 +310,6 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             state["agent_memory"]["chat_history"].append({"role": "assistant", "content": result.get("reply", ""), "timestamp": now})
             if result.get("proposal"):
                 state["dashboard"]["pending_proposal"] = result["proposal"]
-            if result.get("memory_patch") and state.get("data_source_policy", {}).get("ai_memory_enabled", True):
-                patch = result["memory_patch"]
-                state["agent_memory"]["confirmed_preferences"].append(
-                    {
-                        "id": self.store.new_id("mem"),
-                        "key": str(patch.get("key") or "偏好紀錄"),
-                        "value": str(patch.get("value") or ""),
-                        "confirmed": True,
-                    }
-                )
             self.store.write_state(state)
             self._send_json(200, {**result, "snapshot": build_full_snapshot(self.store)})
             return
@@ -330,6 +345,23 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             }
             state["dashboard"]["mode_configs"][target_mode] = new_config
             state["dashboard"]["pending_proposal"] = None
+            travel = proposal.get("travel")
+            if isinstance(travel, dict):
+                try:
+                    days = int(travel.get("days") or 0)
+                except (TypeError, ValueError):
+                    days = 0
+                if 1 <= days <= 60:  # dates are computed here, never by the AI
+                    trip = state["budgets"].setdefault("travel", {})
+                    state["dashboard"]["previous_travel"] = copy.deepcopy(trip)
+                    start = date.today()
+                    trip["start_date"] = start.isoformat()
+                    trip["end_date"] = (start + timedelta(days=days - 1)).isoformat()
+                    trip["destination"] = str(travel.get("destination") or trip.get("destination") or "旅行")[:20]
+                    if isinstance(travel.get("budget_amount"), (int, float)) and travel["budget_amount"] > 0:
+                        trip["budget_amount"] = int(travel["budget_amount"])
+                    if travel.get("currency") in ("JPY", "TWD", "USD"):
+                        trip["currency"] = travel["currency"]
             state["dashboard"]["active_trial"] = {
                 "mode": target_mode,
                 "started_at": self.store.now_iso(),
@@ -339,6 +371,12 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             if new_config.get("categories"):
                 state["profile"]["category_preferences"] = list(new_config["categories"])
             state["active_mode"] = target_mode
+            patch = proposal.get("memory_patch")
+            if isinstance(patch, dict) and state.get("data_source_policy", {}).get("ai_memory_enabled", True):
+                prefs = state["agent_memory"]["confirmed_preferences"]
+                key, value = str(patch.get("key") or "偏好紀錄"), str(patch.get("value") or "")
+                if value and not any(m.get("key") == key and m.get("value") == value for m in prefs):
+                    prefs.append({"id": self.store.new_id("mem"), "key": key, "value": value, "confirmed": True})
             state["agent_memory"]["adaptation_history"].append(
                 {
                     "action": "apply",
@@ -365,6 +403,9 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             state["dashboard"]["mode_configs"][target_mode] = prev
             state["dashboard"]["pending_proposal"] = None
             state["dashboard"]["active_trial"] = None
+            prev_travel = state["dashboard"].pop("previous_travel", None)
+            if prev_travel and target_mode == "travel":
+                state["budgets"]["travel"] = prev_travel
             if prev.get("categories"):
                 state["profile"]["category_preferences"] = list(prev["categories"])
             state["agent_memory"]["adaptation_history"].append(
@@ -426,7 +467,15 @@ class FirstPayHandler(BaseHTTPRequestHandler):
 
         if path == "/api/agent/investment-brief":
             state = self.store.read_state()
-            self._send_json(200, build_investment_brief(state))
+            brief = build_investment_brief(state)
+            if body.get("plain"):  # on-demand AI wording (Step 3); the default path stays zero-token
+                res = explain_investment_brief(brief.get("items", []))
+                for item, text in zip(brief["items"], res["plain"]):
+                    item["plain_text"] = text
+                brief["plain_provider"] = res["provider"]
+                if res.get("fallback_reason"):
+                    brief["plain_fallback_reason"] = res["fallback_reason"]
+            self._send_json(200, brief)
             return
 
         if path == "/api/agent/investment-discovery":
@@ -509,7 +558,7 @@ class FirstPayHandler(BaseHTTPRequestHandler):
 
         self._send_json(404, {"error": f"Unknown endpoint: {path}"})
 
-    def do_PATCH(self) -> None:
+    def _route_PATCH(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         body = self._read_json()
@@ -619,7 +668,7 @@ class FirstPayHandler(BaseHTTPRequestHandler):
 
         self._send_json(404, {"error": f"Unknown PATCH endpoint: {path}"})
 
-    def do_DELETE(self) -> None:
+    def _route_DELETE(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
 

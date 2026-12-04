@@ -16,7 +16,7 @@ let pendingGoalDraft = null;
 let pendingExpenseDraft = null;
 let pendingMascotHappy = false;
 
-const API_TIMEOUT_MS = 12000;
+const API_TIMEOUT_MS = 30000; // Bedrock answers can take ~10s; local fallback is instant
 const inflightWrites = new Map();
 let lastApiFailAt = 0;
 /**
@@ -458,20 +458,26 @@ function bindViewEvents() {
 
     const sendChat = async (text) => {
       if (mascot) mascot.setState("thinking");
-      try {
-        const res = await api("/agent/chat", "POST", { message: text });
-        pendingGoalDraft = res.goal_draft || null;
-        pendingExpenseDraft = res.expense_draft || null;
-        snapshot = res.snapshot;
-      } catch (_err) {
-        const history = snapshot.agent_memory?.chat_history || [];
-        history.push({ role: "user", content: text });
-        history.push({
-          role: "assistant",
-          content: `收到！「${text}」已幫你記在心裡，並為你試算好今日可用預算與目標進度。`,
-        });
-        snapshot.agent_memory = { ...(snapshot.agent_memory || {}), chat_history: history };
+      const submitBtn = document.querySelector("#chatForm button[type=submit]");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "思考中…";
       }
+      const res = await api("/agent/chat", "POST", { message: text });
+      if (res._failed) {
+        // backend unreachable or too slow: api() already showed a toast; keep the screen and the typed text
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "送出";
+        }
+        if (mascot) mascot.setState("idle");
+        const keep = document.getElementById("chatInput");
+        if (keep) keep.value = text;
+        return;
+      }
+      pendingGoalDraft = res.goal_draft || null;
+      pendingExpenseDraft = res.expense_draft || null;
+      snapshot = res.snapshot;
       pendingMascotHappy = true;
       render();
       const box = document.getElementById("chatMessages");

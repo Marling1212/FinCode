@@ -238,7 +238,9 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
     today_spent = sum(
         float(tx.get("amount", 0))
         for tx in transactions
-        if tx.get("type") == "expense" and str(tx.get("timestamp", "")).startswith(today_str)
+        if tx.get("type") == "expense"
+        and tx.get("mode") != "travel"
+        and str(tx.get("timestamp", "")).startswith(today_str)
     )
     today_remaining = round_currency(daily_available - today_spent)
 
@@ -247,7 +249,9 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
     recent_expenses = [
         float(tx.get("amount", 0))
         for tx in transactions
-        if tx.get("type") == "expense" and str(tx.get("timestamp", ""))[:10] >= seven_days_ago
+        if tx.get("type") == "expense"
+        and tx.get("mode") != "travel"
+        and str(tx.get("timestamp", ""))[:10] >= seven_days_ago
     ]
     recent_daily_avg = (sum(recent_expenses) / 7.0) if recent_expenses else 0.0
 
@@ -286,7 +290,7 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
     # Category spend breakdown for current period
     category_totals: dict[str, int] = {}
     for tx in transactions:
-        if tx.get("type") == "expense":
+        if tx.get("type") == "expense" and tx.get("mode") != "travel":
             cat = tx.get("category") or "其他"
             category_totals[cat] = category_totals.get(cat, 0) + round_currency(float(tx.get("amount", 0)))
 
@@ -340,7 +344,9 @@ def _compute_travel_forecast(state: dict[str, Any], today: date) -> dict[str, An
     travel_spent = sum(
         float(tx.get("amount", 0))
         for tx in transactions
-        if tx.get("type") == "expense" and tx.get("mode") == "travel"
+        if tx.get("type") == "expense"
+        and tx.get("mode") == "travel"
+        and str(tx.get("timestamp", ""))[:10] >= start_d.isoformat()  # only this trip's spending
     )
     remaining_budget = total_budget - travel_spent
     daily_allowance = round_currency(max(0.0, remaining_budget) / max(1, remaining_days))
@@ -464,7 +470,7 @@ def _build_proactive_tips(
 def compute_reviews(state: dict[str, Any], today: date | None = None) -> dict[str, Any]:
     """Compute Daily, Weekly, and Monthly Review summaries (F09)."""
     today = today or date.today()
-    transactions = state.get("transactions", [])
+    transactions = [t for t in state.get("transactions", []) if t.get("mode") != "travel"]  # travel has its own ledger view
     goals = state.get("goals", [])
     forecast = compute_forecast(state, mode="daily", today=today)
 

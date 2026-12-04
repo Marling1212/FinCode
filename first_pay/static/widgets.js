@@ -427,11 +427,15 @@ export function renderWidget(widgetId, snapshot, actions) {
     case "investment_brief": {
       const brief = snapshot.investment_brief || {};
       const items = brief.items || [];
+      const plainOf = (it) => (actions.getBriefPlain && actions.getBriefPlain(it.title)) || it.plain_text || it.summary || "";
       return `
         <section class="card card-wide" data-widget="investment_brief">
           <div class="card-header">
-            <span class="card-title">今日 AI 投資預報（最多 3 則）</span>
-            <span class="badge">資訊整理 · 非股價預測</span>
+            <span class="card-title">今日 AI 投資預報（白話版）</span>
+            <span class="card-header-actions">
+              <span class="badge">Demo Data · 非股價預測</span>
+              <button class="btn btn-sm" id="btnBriefPlainAi">用 AI 換個說法</button>
+            </span>
           </div>
           <div class="stack">
             ${items
@@ -439,15 +443,15 @@ export function renderWidget(widgetId, snapshot, actions) {
                 (it) => `
                 <div style="background:var(--surface-elevated);padding:12px;border-radius:12px;">
                   <div class="row-between">
-                    <strong>${escapeHtml(it.title)}</strong>
+                    <strong class="plain-headline">${escapeHtml(plainOf(it))}</strong>
                     <span class="badge">${escapeHtml(it.industry)}</span>
                   </div>
-                  <div class="muted" style="margin:6px 0;color:var(--text);">${escapeHtml(it.summary)}</div>
-                  <div class="muted"><strong>為何相關：</strong>${escapeHtml(it.relevance_reason)}</div>
-                  <div class="muted"><strong>可能影響：</strong>${escapeHtml(it.possible_impact)} ｜ <strong>不確定性：</strong>${escapeHtml(it.uncertainty)}</div>
+                  <div class="muted" style="margin-top:6px;"><strong>為什麼和你有關：</strong>${escapeHtml(it.relevance_reason)}</div>
+                  <div class="muted"><strong>不確定的地方：</strong>${escapeHtml(it.uncertainty)}</div>
+                  <div class="muted" style="font-size:0.75rem;margin-top:4px;">新聞：${escapeHtml(it.title)}</div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                    <button class="btn btn-sm" data-ask-ai="請用簡單白話幫我解釋「${escapeHtml(it.title)}」要注意哪些風險？">詢問 AI</button>
-                    <button class="btn btn-sm" data-follow-ind="${escapeHtml(it.industry)}">追蹤此產業</button>
+                    <button class="btn btn-sm" data-ask-ai="請用簡單白話幫我解釋「${escapeHtml(it.title)}」要注意哪些風險？">問問 AI</button>
+                    <button class="btn btn-sm" data-follow-ind="${escapeHtml(it.industry)}">追蹤這個產業</button>
                     <button class="btn btn-ghost btn-sm" data-dismiss-ind="${escapeHtml(it.industry)}">不再顯示類似主題</button>
                   </div>
                 </div>`
@@ -458,15 +462,14 @@ export function renderWidget(widgetId, snapshot, actions) {
         </section>
       `;
     }
-
     case "industry_discovery": {
       const disc = snapshot.investment_discovery || {};
       const topics = disc.topics || [];
       return `
         <section class="card card-wide" data-widget="industry_discovery">
           <div class="card-header">
-            <span class="card-title">從你的生活認識投資（Learning by Living）</span>
-            <span class="badge">金融學習探索</span>
+            <span class="card-title">從生活認識投資</span>
+            <span class="badge">學習探索 · 非投資建議</span>
           </div>
           <div class="widget-grid">
             ${topics
@@ -478,10 +481,10 @@ export function renderWidget(widgetId, snapshot, actions) {
                     <span class="muted">約 ${t.estimated_minutes} 分鐘</span>
                   </div>
                   <div class="muted" style="margin:4px 0 8px;">${escapeHtml(t.reason)}</div>
-                  <div class="muted" style="margin-bottom:8px;">學習重點：${escapeHtml((t.learning_objectives || []).join(" · "))}</div>
+                  <div class="muted" style="margin-bottom:8px;">你會學到：${escapeHtml((t.learning_objectives || []).join("、"))}</div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn btn-sm btn-primary" data-learn-topic="${escapeHtml(t.topic_id)}" data-learn-title="${escapeHtml(t.title)}" data-learn-cat="${escapeHtml(t.category)}" data-learn-mins="${t.estimated_minutes}">完成探索並記錄</button>
-                    <button class="btn btn-sm" data-ask-ai="我想學習「${escapeHtml(t.title)}」，請用白話跟我介紹這個產業的獲利模式與風險">與 AI 對話學習</button>
+                    <button class="btn btn-sm btn-primary" data-learn-topic="${escapeHtml(t.topic_id)}" data-learn-title="${escapeHtml(t.title)}" data-learn-cat="${escapeHtml(t.category)}" data-learn-mins="${t.estimated_minutes}">開始 5 分鐘白話學習</button>
+                    <button class="btn btn-sm" data-ask-ai="我想學習「${escapeHtml(t.title)}」，請用白話跟我介紹這個行業怎麼賺錢、有哪些風險">和 AI 聊聊</button>
                   </div>
                 </div>`
               )
@@ -491,7 +494,6 @@ export function renderWidget(widgetId, snapshot, actions) {
         </section>
       `;
     }
-
     case "learning_progress": {
       const records = snapshot.learning_records || [];
       const totalMins = records.reduce((acc, r) => acc + Number(r.duration_minutes || 0), 0);

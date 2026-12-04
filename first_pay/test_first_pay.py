@@ -11,6 +11,10 @@ from datetime import date, timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import os
+
+os.environ.setdefault("FIRST_PAY_DISABLE_AI", "1")  # tests must not depend on the network / live credentials
+
 from bedrock_client import process_agent_chat
 from finance_engine import compute_forecast, compute_goal_metrics, compute_reviews
 from server import FirstPayHandler
