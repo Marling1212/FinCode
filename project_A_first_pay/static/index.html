@@ -1,13 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>華南 First Pay｜你的錢，現在可以幫你完成什麼？</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-
 <body>
   <header class="topbar">
     <div class="topbar-inner">
@@ -30,6 +28,19 @@
   <main class="container">
     <!-- ==================== 個人端視角 ==================== -->
     <section id="customer-view">
+      <!-- 初始畫面：中央單一聚焦入口區 -->
+      <section class="hero-entry card">
+        <h2 class="hero-heading">你的錢，現在可以幫你完成什麼？</h2>
+        <p class="hero-sub">不用懂理財術語，說一句話或直接帶入帳務，AI 幫你算好並排好。</p>
+
+        <form id="entry-form" class="entry-row">
+          <input
+            id="entry-input"
+            type="text"
+            placeholder="例如：剛領 42,000 薪水、房租 14,000，想存出國基金"
+            autocomplete="off"
+          />
+          <button class="btn btn-primary" type="submit">送出</button>
           <button id="btn-import-mock" class="btn btn-ghost" type="button">
             直接帶入模擬銀行帳戶資料
           </button>
@@ -162,5 +173,4 @@
   <script src="fallback_engine.js"></script>
   <script src="app.js"></script>
 </body>
-
 </html>
