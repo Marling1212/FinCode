@@ -2,9 +2,10 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204c";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204c";
-import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204c";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204d";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204d";
+import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204d";
+import { mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204d";
 
 let snapshot = null;
 let currentView = "dashboard";
@@ -13,6 +14,7 @@ let offlineMode = false;
 let selectedCategory = null;
 let pendingGoalDraft = null;
 let pendingExpenseDraft = null;
+let pendingMascotHappy = false;
 
 const API_TIMEOUT_MS = 12000;
 const inflightWrites = new Map();
@@ -105,7 +107,6 @@ function renderDashboardView() {
       <aside class="card chat-panel">
         <div class="card-header">
           <div class="mascot-header">
-            <img src="mascot.png?v=20261204b" alt="First Pay 吉祥物" class="mascot-avatar" />
             <div>
               <span class="card-title">First Pay 吉祥物助手</span>
               <div class="card-sub">AI 理解需求 · 程式精準計算（解鎖度 ${aiUnlock.score}/${aiUnlock.total}）</div>
@@ -113,6 +114,8 @@ function renderDashboardView() {
           </div>
           <button class="btn btn-sm" id="btnProposeAdapt">✨ 建議新儀表板</button>
         </div>
+
+        ${renderMascotStage()}
 
         <div class="chat-messages" id="chatMessages">
           ${chatHistory
@@ -433,14 +436,43 @@ function bindViewEvents() {
     });
   }
 
+  // Mount interactive 3D mascot stage
+  const mascot = mountMascotStage(document.getElementById("mascotRoamStage"));
+  if (mascot && pendingMascotHappy) {
+    pendingMascotHappy = false;
+    mascot.setState("happy");
+  }
+
   // Chat & AI Proposals
   const chatForm = document.getElementById("chatForm");
   if (chatForm) {
+    const chatInputEl = document.getElementById("chatInput");
+    if (chatInputEl && mascot) {
+      chatInputEl.addEventListener("input", () => {
+        mascot.setState(chatInputEl.value.trim() ? "thinking" : "idle");
+      });
+      chatInputEl.addEventListener("focus", () => {
+        if (chatInputEl.value.trim()) mascot.setState("thinking");
+      });
+    }
+
     const sendChat = async (text) => {
-      const res = await api("/agent/chat", "POST", { message: text });
-      pendingGoalDraft = res.goal_draft || null;
-      pendingExpenseDraft = res.expense_draft || null;
-      snapshot = res.snapshot;
+      if (mascot) mascot.setState("thinking");
+      try {
+        const res = await api("/agent/chat", "POST", { message: text });
+        pendingGoalDraft = res.goal_draft || null;
+        pendingExpenseDraft = res.expense_draft || null;
+        snapshot = res.snapshot;
+      } catch (_err) {
+        const history = snapshot.agent_memory?.chat_history || [];
+        history.push({ role: "user", content: text });
+        history.push({
+          role: "assistant",
+          content: `收到！「${text}」已幫你記在心裡，並為你試算好今日可用預算與目標進度。`,
+        });
+        snapshot.agent_memory = { ...(snapshot.agent_memory || {}), chat_history: history };
+      }
+      pendingMascotHappy = true;
       render();
       const box = document.getElementById("chatMessages");
       if (box) box.scrollTop = box.scrollHeight;

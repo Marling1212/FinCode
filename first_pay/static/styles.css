@@ -1611,3 +1611,411 @@ input:focus, select:focus, textarea:focus {
   gap: 10px;
   margin-top: auto;
 }
+
+/* ===== Header, mode bar & large-plain mode (P0 polish) ===== */
+.topbar { align-items: center; }
+.brand { min-width: 0; flex-wrap: wrap; row-gap: 2px; }
+.brand-logo { white-space: nowrap; }
+.topbar-actions { justify-content: flex-end; gap: 10px; }
+.toggle-pill,
+.demo-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.demo-menu > summary::-webkit-details-marker { display: none; }
+.toggle-pill:hover,
+.demo-menu > summary:hover { background: var(--surface-elevated); }
+.toggle-pill[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.view-switcher {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+.switch-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.switch-btn.active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: var(--shadow);
+}
+.demo-menu { position: relative; }
+.demo-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(20, 40, 30, 0.14);
+}
+.menu-item {
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.menu-item:hover { background: var(--surface-elevated); }
+
+.mode-tab { min-width: 0; border-radius: 16px; }
+.mode-tab strong { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-tab span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.card-header-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plain-headline { font-size: 0.98rem; line-height: 1.5; font-weight: 600; }
+.lesson-list { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; line-height: 1.6; }
+
+@media (max-width: 720px) {
+  .brand-tagline { display: none; }
+  .topbar { gap: 8px; }
+  .topbar-actions { width: 100%; justify-content: space-between; }
+  .demo-menu-panel { right: auto; left: 0; }
+}
+@media (max-width: 560px) {
+  .mode-bar { grid-template-columns: repeat(2, 1fr); }
+  .mode-tab span { display: none; }
+  .topbar-actions { flex-wrap: wrap; row-gap: 8px; }
+}
+
+/* Large plain-language mode: everything is rem-based, so scale the root */
+html.large-plain { font-size: 118%; }
+html.large-plain .mode-tab strong { white-space: normal; }
+html.large-plain .big-number { letter-spacing: 0; }
+html.large-plain .muted { color: var(--text); opacity: 0.82; }
+html.large-plain .btn,
+html.large-plain .chip { min-height: 44px; }
+
+
+/* =========================================================
+   3D Clay Interactive Sprout Mascot Stage & Animations
+   ========================================================= */
+.mascot-roam-stage {
+  position: relative;
+  height: 138px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 20%, #f1faf5 0%, #e1f1e8 65%, #d6eadf 100%);
+  border: 1px solid #c7e0d2;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mascot-stage-hint {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(4px);
+  border: 1px solid #d5e7dd;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.mascot-shadow-mover {
+  position: absolute;
+  bottom: 10px;
+  transform: translateX(-50%);
+  transition: left 0.95s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  pointer-events: none;
+}
+
+.mascot-floor-shadow {
+  width: 62px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(14, 107, 78, 0.34) 0%, rgba(14, 107, 78, 0) 72%);
+  transition: transform 0.25s ease;
+}
+
+.mascot-mover {
+  position: absolute;
+  bottom: 12px;
+  width: 96px;
+  height: 104px;
+  transform: translateX(-50%);
+  transition: left 0.95s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mascot-flip {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.28s ease;
+}
+
+.mascot-body-rig {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 90%;
+  animation: mascotBreathe 2.8s ease-in-out infinite;
+}
+
+.mascot-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Layered Part Origins */
+.mascot-leaves {
+  transform-origin: 60px 34px;
+  animation: mascotLeafIdle 3.2s ease-in-out infinite;
+}
+
+.mascot-arm-left {
+  transform-origin: 28px 66px;
+  transition: transform 0.28s ease;
+}
+
+.mascot-arm-right {
+  transform-origin: 92px 66px;
+  transition: transform 0.28s ease;
+}
+
+.mascot-leg-left {
+  transform-origin: 48px 98px;
+}
+
+.mascot-leg-right {
+  transform-origin: 72px 98px;
+}
+
+.mascot-eye {
+  transform-origin: center 63px;
+  animation: mascotBlink 4.6s ease-in-out infinite;
+}
+
+.mascot-pupil {
+  transition: transform 0.22s ease;
+}
+
+.mascot-happy-eye,
+.mascot-mouth-think,
+.mascot-mouth-happy,
+.mascot-sparkles {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+/* Walking Physics */
+.mascot-roam-stage.is-walking .mascot-body-rig {
+  animation: mascotWalkSway 0.36s ease-in-out infinite;
+}
+
+.mascot-roam-stage.is-walking .mascot-leg-left {
+  animation: mascotWalkLegA 0.36s ease-in-out infinite;
+}
+
+.mascot-roam-stage.is-walking .mascot-leg-right {
+  animation: mascotWalkLegB 0.36s ease-in-out infinite;
+}
+
+.mascot-roam-stage.is-walking .mascot-arm-left {
+  animation: mascotWalkLegB 0.36s ease-in-out infinite;
+}
+
+.mascot-roam-stage.is-walking .mascot-arm-right {
+  animation: mascotWalkLegA 0.36s ease-in-out infinite;
+}
+
+/* State: Thinking */
+.mascot-roam-stage[data-state="thinking"] .mascot-leaves {
+  animation: mascotLeafThink 0.55s ease-in-out infinite;
+}
+
+.mascot-roam-stage[data-state="thinking"] .mascot-arm-left {
+  transform: rotate(-68deg) translate(6px, -6px);
+}
+
+.mascot-roam-stage[data-state="thinking"] .mascot-arm-right {
+  transform: rotate(68deg) translate(-6px, -6px);
+}
+
+.mascot-roam-stage[data-state="thinking"] .mascot-pupil {
+  transform: translate(1.2px, -2.6px);
+}
+
+.mascot-roam-stage[data-state="thinking"] .mascot-mouth-idle {
+  opacity: 0;
+}
+
+.mascot-roam-stage[data-state="thinking"] .mascot-mouth-think {
+  opacity: 1;
+}
+
+/* State: Happy */
+.mascot-roam-stage[data-state="happy"] .mascot-body-rig {
+  animation: mascotHappyJump 0.65s ease-out 2;
+}
+
+.mascot-roam-stage[data-state="happy"] .mascot-floor-shadow {
+  animation: mascotShadowJump 0.65s ease-out 2;
+}
+
+.mascot-roam-stage[data-state="happy"] .mascot-arm-left {
+  transform: rotate(-118deg) translate(4px, -4px);
+}
+
+.mascot-roam-stage[data-state="happy"] .mascot-arm-right {
+  transform: rotate(118deg) translate(-4px, -4px);
+}
+
+.mascot-roam-stage[data-state="happy"] .mascot-eye,
+.mascot-roam-stage[data-state="happy"] .mascot-mouth-idle {
+  opacity: 0;
+}
+
+.mascot-roam-stage[data-state="happy"] .mascot-happy-eye,
+.mascot-roam-stage[data-state="happy"] .mascot-mouth-happy,
+.mascot-roam-stage[data-state="happy"] .mascot-sparkles {
+  opacity: 1;
+}
+
+.mascot-roam-stage[data-state="happy"] .mascot-star {
+  animation: mascotStarPop 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes mascotBreathe {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-3.5px) scale(1.015, 0.985);
+  }
+}
+
+@keyframes mascotLeafIdle {
+  0%, 100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes mascotLeafThink {
+  0%, 100% {
+    transform: rotate(-11deg);
+  }
+  50% {
+    transform: rotate(11deg);
+  }
+}
+
+@keyframes mascotBlink {
+  0%, 91%, 100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes mascotWalkSway {
+  0%, 100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(3deg);
+  }
+}
+
+@keyframes mascotWalkLegA {
+  0%, 100% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes mascotWalkLegB {
+  0%, 100% {
+    transform: rotate(18deg);
+  }
+  50% {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes mascotHappyJump {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  20% {
+    transform: translateY(2px) scale(1.06, 0.92);
+  }
+  55% {
+    transform: translateY(-18px) scale(0.96, 1.05);
+  }
+}
+
+@keyframes mascotShadowJump {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  55% {
+    transform: scale(0.68);
+    opacity: 0.55;
+  }
+}
+
+@keyframes mascotStarPop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
