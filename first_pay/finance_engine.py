@@ -144,14 +144,30 @@ def _check_daily_cashflow_sequence(
     }
 
 
+_PERIOD_LABELS = {"monthly": "本月", "weekly": "本週", "payday": "本期"}
+_PERIOD_END_WORDS = {"monthly": "月底", "weekly": "週末", "payday": "下次入帳日"}
+
+
+def _effective_period_type(budget_period: str, today: date, next_income_date: date | None) -> str:
+    """Mirror the fallbacks in _period_bounds so labels match the window actually used."""
+    if budget_period == "weekly":
+        return "weekly"
+    if budget_period == "payday" and next_income_date and next_income_date > today:
+        return "payday"
+    return "monthly"
+
+
 def _determine_weather(
     free_budget: float,
     daily_budget: float,
     has_mid_period_gap: bool,
     recent_daily_avg_spend: float,
     missing_fields: list[str],
+    period_type: str = "monthly",
 ) -> tuple[str, str, str]:
     """Return (weather_code, label, summary) without judgmental language."""
+    label_prefix = _PERIOD_LABELS.get(period_type, "本月")
+    end_word = _PERIOD_END_WORDS.get(period_type, "月底")
     if missing_fields:
         return (
             "cloudy",
@@ -161,19 +177,19 @@ def _determine_weather(
     if free_budget < 0 or has_mid_period_gap:
         return (
             "rainy",
-            "雨天｜需要調整",
-            "按照目前的計畫，預報期間內可能出現資金缺口，建議調整支出節奏或目標預留。",
+            f"{label_prefix}雨天｜資金吃緊",
+            "近期必要支出或目標預留較多，建議先放慢非必要消費步調。",
         )
     if daily_budget > 0 and recent_daily_avg_spend > daily_budget * 1.15:
         return (
             "cloudy",
-            "多雲｜值得留意",
-            "按照最近的支出速度，預算可能會比原先預期少，可以留意一下本週花費。",
+            f"{label_prefix}多雲｜留意花費",
+            "最近 7 天平均花費略高於每日可花額度，稍微節制就能回到晴天。",
         )
     return (
         "sunny",
-        "晴天｜目前充裕",
-        "目前的預算足以支持接下來的生活計畫。",
+        f"{label_prefix}晴天｜資金寬裕",
+        f"照目前步調，撐到{end_word}沒問題，可以安心花。",
     )
 
 
@@ -213,6 +229,7 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
     next_income_date = parse_iso_date(next_income_str) if next_income_str else None
     start_date, end_date = _period_bounds(budget_period, today, next_income_date)
     remaining_days = max(1, (end_date - today).days + 1)
+    period_type = _effective_period_type(budget_period, today, next_income_date)
 
     # Confirmed expected income within [today, end_date]
     scheduled_incomes: list[dict[str, Any]] = []
@@ -283,7 +300,12 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
         has_mid_period_gap=cashflow_check["has_mid_period_gap"],
         recent_daily_avg_spend=recent_daily_avg,
         missing_fields=missing_fields,
+        period_type=period_type,
     )
+
+    # Live average per remaining day (includes today). Unlike daily_available_budget, this
+    # drops as soon as an expense is logged, because B already reflects today's spending.
+    avg_daily_spendable = round_currency(B / remaining_days) if B > 0 else 0
 
     # Proactive mascot feedback messages
     proactive_tips = _build_proactive_tips(
@@ -315,9 +337,12 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
     return {
         "mode": active_mode,
         "currency": "TWD",
+        "period_type": period_type,
+        "period_label": _PERIOD_LABELS[period_type],
         "period_start": start_date.isoformat(),
         "period_end": end_date.isoformat(),
         "remaining_days": remaining_days,
+        "avg_daily_spendable": avg_daily_spendable,
         "formula": {
             "A_available_balance": round_currency(A),
             "I_confirmed_income": round_currency(I),
@@ -388,6 +413,9 @@ def _compute_travel_forecast(state: dict[str, Any], today: date) -> dict[str, An
 
     return {
         "mode": "travel",
+        "period_type": "travel",
+        "period_label": "",
+        "avg_daily_spendable": round_currency(remaining_budget / remaining_days) if remaining_budget > 0 and remaining_days > 0 else 0,
         "currency": currency,
         "destination": travel.get("destination", "日本旅行"),
         "period_start": start_d.isoformat(),

@@ -17,6 +17,69 @@ export function fmtMoney(val, currency = "TWD") {
   return `${prefix}${num.toLocaleString("zh-TW")}`;
 }
 
+function fmtMonthDay(iso) {
+  const m = String(iso || "").match(/^\d{4}-(\d{2})-(\d{2})/);
+  return m ? `${Number(m[1])}/${Number(m[2])}` : "";
+}
+
+/** Title of the forecast card, e.g. "12 月財務預報", "本週財務預報", "日本旅行預報". */
+export function forecastCardTitle(forecast) {
+  switch (forecast.period_type) {
+    case "weekly":
+      return "本週財務預報";
+    case "payday":
+      return "本期財務預報";
+    case "travel": {
+      const dest = String(forecast.destination || "").replace(/(旅行|旅遊)$/, "");
+      return `${dest}旅行預報`;
+    }
+    default: {
+      const m = String(forecast.period_start || "").match(/^\d{4}-(\d{2})/);
+      return m ? `${Number(m[1])} 月財務預報` : "本月財務預報";
+    }
+  }
+}
+
+/** Subtitle of the forecast card, e.g. "12/4 – 12/31・剩 28 天". */
+export function forecastCardSubtitle(forecast) {
+  const range = `${fmtMonthDay(forecast.period_start)} – ${fmtMonthDay(forecast.period_end)}`;
+  return `${range}・剩 ${forecast.remaining_days ?? 0} 天`;
+}
+
+/** Labelled rows of the forecast card. `kind`: "plus" | "minus" | "total" | "avg". */
+export function forecastCardRows(forecast) {
+  const f = forecast.formula || {};
+  const cur = forecast.currency || "TWD";
+  const isTravel = forecast.period_type === "travel";
+  const P = forecast.period_label || "本月";
+  const B = Number(f.B_free_budget || 0);
+  const days = Number(forecast.remaining_days || 0);
+  const avg = forecast.avg_daily_spendable ?? (B > 0 && days > 0 ? Math.round(B / days) : 0);
+  const money = (v) => fmtMoney(v, cur);
+
+  const rows = isTravel
+    ? [
+        { label: "旅行總預算", text: money(f.A_available_balance), kind: "plus" },
+        { label: "已花旅費", text: `−${money(f.E_unpaid_essentials)}`, kind: "minus" },
+        { label: "旅費目前剩餘", text: money(B), kind: "total" },
+      ]
+    : [
+        { label: "目前帳上可用", text: money(f.A_available_balance), kind: "plus" },
+        { label: `${P}預計入帳`, text: `+${money(f.I_confirmed_income)}`, kind: "plus" },
+        { label: `${P}必要支出`, text: `−${money(f.E_unpaid_essentials)}`, kind: "minus" },
+        { label: `${P}存進目標`, text: `−${money(f.G_goal_reserve)}`, kind: "minus" },
+        { label: `${P}目前剩餘`, text: money(B), kind: "total" },
+      ];
+  const todayRemaining = Number(forecast.today_remaining_budget ?? 0);
+  rows.push({
+    label: "平均每天可花",
+    text: money(avg),
+    kind: "avg",
+    note: todayRemaining >= 0 ? `今天還能花 ${money(todayRemaining)}` : `今天已超出 ${money(Math.abs(todayRemaining))}`,
+  });
+  return rows;
+}
+
 function weatherIconSvg(weather) {
   if (weather === "sunny") {
     return `<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="9" fill="#f2c96d"/><g stroke="#f2c96d" stroke-width="2.2" stroke-linecap="round"><line x1="20" y1="3" x2="20" y2="7"/><line x1="20" y1="33" x2="20" y2="37"/><line x1="3" y1="20" x2="7" y2="20"/><line x1="33" y1="20" x2="37" y2="20"/><line x1="8" y1="8" x2="11" y2="11"/><line x1="29" y1="29" x2="32" y2="32"/><line x1="32" y1="8" x2="29" y2="11"/><line x1="11" y1="29" x2="8" y2="32"/></g></svg>`;
@@ -232,32 +295,35 @@ export function renderWidget(widgetId, snapshot, actions) {
     }
 
     case "cashflow_forecast": {
-      const f = forecast.formula || {};
       const weather = forecast.weather || "sunny";
       const midGap = forecast.cashflow_check?.has_mid_period_gap;
       return `
         <section class="card" data-widget="cashflow_forecast">
           <div class="card-header">
-            <span class="card-title">財務預報</span>
-            <span class="card-sub">剩餘 ${forecast.remaining_days ?? 0} 天</span>
+            <span class="card-title">${escapeHtml(forecastCardTitle(forecast))}</span>
+            <span class="card-sub">${escapeHtml(forecastCardSubtitle(forecast))}</span>
           </div>
           <div class="weather-banner ${weather}">
             ${weatherIconSvg(weather)}
             <div>
-              <strong>${escapeHtml(forecast.weather_label || "晴天｜目前充裕")}</strong>
+              <strong>${escapeHtml(forecast.weather_label || "晴天｜資金寬裕")}</strong>
               <div class="muted">${escapeHtml(forecast.weather_summary || "")}</div>
             </div>
           </div>
           ${renderForecastAreaChartSvg(forecast)}
           <div class="stack" style="margin-top:12px;font-size:0.82rem;">
-            <div class="row-between"><span class="muted">目前可用資金 (A)</span><span>${fmtMoney(f.A_available_balance)}</span></div>
-            <div class="row-between"><span class="muted">預計入帳 (I)</span><span>+${fmtMoney(f.I_confirmed_income)}</span></div>
-            <div class="row-between"><span class="muted">未付必要支出 (E)</span><span>-${fmtMoney(f.E_unpaid_essentials)}</span></div>
-            <div class="row-between"><span class="muted">幫目標先留起來的錢</span><span>-${fmtMoney(f.G_goal_reserve)}</span></div>
-            <div class="row-between" style="border-top:1px solid var(--border);padding-top:6px;font-weight:700;">
-              <span>可自由使用預算 (B)</span>
-              <span>${fmtMoney(f.B_free_budget, forecast.currency)}</span>
-            </div>
+            ${forecastCardRows(forecast)
+              .map((row) => {
+                const divider =
+                  row.kind === "total"
+                    ? ' style="border-top:1px solid var(--border);padding-top:6px;font-weight:700;"'
+                    : row.kind === "avg"
+                      ? ' style="font-weight:700;"'
+                      : "";
+                const note = row.note ? `<span class="muted" style="display:block;font-weight:400;text-align:right;">${escapeHtml(row.note)}</span>` : "";
+                return `<div class="row-between"${divider} data-forecast-row="${row.kind}"><span class="${row.kind === "plus" || row.kind === "minus" ? "muted" : ""}">${escapeHtml(row.label)}</span><span>${escapeHtml(row.text)}${note}</span></div>`;
+              })
+              .join("")}
             ${
               midGap
                 ? `<div class="muted" style="color:var(--rain);">⚠️ 逐日檢查發現 ${escapeHtml(forecast.cashflow_check.first_shortfall_date)} 可能出現資金缺口</div>`

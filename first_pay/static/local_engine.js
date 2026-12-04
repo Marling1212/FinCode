@@ -375,6 +375,16 @@ function periodBounds(budgetPeriod, today, nextIncomeDate) {
   return [today, endOfMonth];
 }
 
+const PERIOD_LABELS = { monthly: "本月", weekly: "本週", payday: "本期" };
+const PERIOD_END_WORDS = { monthly: "月底", weekly: "週末", payday: "下次入帳日" };
+
+// Mirrors the fallbacks in periodBounds so labels match the window actually used.
+function effectivePeriodType(budgetPeriod, today, nextIncomeDate) {
+  if (budgetPeriod === "weekly") return "weekly";
+  if (budgetPeriod === "payday" && nextIncomeDate && daysBetween(today, nextIncomeDate) > 0) return "payday";
+  return "monthly";
+}
+
 function categoryWindowStart(budgetPeriod, today, nextIncomeDate) {
   if (budgetPeriod === "weekly") return addDays(today, -((today.getDay() + 6) % 7));
   if (budgetPeriod === "payday" && nextIncomeDate && daysBetween(today, nextIncomeDate) > 0) {
@@ -424,6 +434,9 @@ function computeTravelForecast(state, today) {
 
   return {
     mode: "travel",
+    period_type: "travel",
+    period_label: "",
+    avg_daily_spendable: remainingBudget > 0 && remainingDays > 0 ? roundCurrency(remainingBudget / remainingDays) : 0,
     currency,
     destination: travel.destination || "日本旅行",
     period_start: startStr,
@@ -455,8 +468,8 @@ function computeTravelForecast(state, today) {
   };
 }
 
-export function computeForecast(state, modeOverride = null) {
-  const today = new Date();
+export function computeForecast(state, modeOverride = null, todayOverride = null) {
+  const today = todayOverride ? parseIsoDate(todayOverride, new Date()) : new Date();
   const profile = state.profile || {};
   const budgets = state.budgets || {};
   const transactions = state.transactions || [];
@@ -475,6 +488,8 @@ export function computeForecast(state, modeOverride = null) {
   const nextIncomeDate = profile.next_income_date ? parseIsoDate(profile.next_income_date, null) : null;
   const [startDate, endDate] = periodBounds(profile.budget_period || "monthly", today, nextIncomeDate);
   const remainingDays = Math.max(1, daysBetween(today, endDate) + 1);
+  const periodType = effectivePeriodType(profile.budget_period || "monthly", today, nextIncomeDate);
+  const periodLabel = PERIOD_LABELS[periodType];
 
   const scheduledIncomes = [];
   let I = 0;
@@ -538,21 +553,25 @@ export function computeForecast(state, modeOverride = null) {
   }
   const hasMidPeriodGap = Boolean(firstShortfallDate);
 
+  // Live average per remaining day (includes today). Unlike daily_available_budget, this drops
+  // as soon as an expense is logged, because B already reflects today's spending.
+  const avgDailySpendable = B > 0 ? roundCurrency(B / remainingDays) : 0;
+
   let weather = "sunny";
-  let weatherLabel = "晴天｜資金寬裕";
-  let weatherSummary = "未來收支節奏穩定，維持目前步調即可安心花費。";
+  let weatherLabel = `${periodLabel}晴天｜資金寬裕`;
+  let weatherSummary = `照目前步調，撐到${PERIOD_END_WORDS[periodType]}沒問題，可以安心花。`;
   if (missingFields.length) {
     weather = "cloudy";
-    weatherLabel = "多雲｜尚待補充資料";
-    weatherSummary = `還需要補充 ${missingFields.join("、")}，才能算出最精準的每日額度。`;
+    weatherLabel = "資料待補充";
+    weatherSummary = `還缺少「${missingFields.join("、")}」，補齊後預報會更精準。`;
   } else if (B < 0 || hasMidPeriodGap) {
     weather = "rainy";
-    weatherLabel = "雨天｜資金吃緊";
+    weatherLabel = `${periodLabel}雨天｜資金吃緊`;
     weatherSummary = "近期必要支出或目標預留較多，建議先放慢非必要消費步調。";
   } else if (dailyAvailable > 0 && recentDailyAvg > dailyAvailable * 1.15) {
     weather = "cloudy";
-    weatherLabel = "多雲｜留意花費";
-    weatherSummary = "近 7 天平均花費略高於今日建議額度，稍微節制就能回到晴天。";
+    weatherLabel = `${periodLabel}多雲｜留意花費`;
+    weatherSummary = "最近 7 天平均花費略高於每日可花額度，稍微節制就能回到晴天。";
   }
 
   const categoryTotals = {};
@@ -580,9 +599,12 @@ export function computeForecast(state, modeOverride = null) {
   return {
     mode: activeMode,
     currency: "TWD",
+    period_type: periodType,
+    period_label: periodLabel,
     period_start: formatDate(startDate),
     period_end: formatDate(endDate),
     remaining_days: remainingDays,
+    avg_daily_spendable: avgDailySpendable,
     formula: {
       A_available_balance: roundCurrency(A),
       I_confirmed_income: roundCurrency(I),

@@ -156,7 +156,7 @@ class ServerFlowTests(unittest.TestCase):
         fc = applied["snapshot"]["forecast"]
         self.assertEqual(applied["snapshot"]["active_mode"], "travel")
         self.assertEqual(fc["total_days"], 7)
-        self.assertEqual(fc["daily_available_budget"], (fc["travel_budget_total"] - fc["travel_spent"]) // 7)
+        self.assertEqual(fc["daily_available_budget"], (fc["travel_budget_total"] - fc["travel_spent"] + fc["today_spent"]) // 7)
         self._req("/dashboard/rollback", "POST", {"mode": "travel"})
         self.assertEqual(self._req("/state?mode=travel")["forecast"]["total_days"], before)
         self._req("/mode", "POST", {"mode": "daily"})
@@ -183,6 +183,276 @@ class ServerFlowTests(unittest.TestCase):
         self.assertIn(ctx.exception.code, (400, 500))
         self.assertIn("error", json.loads(ctx.exception.read().decode("utf-8")))
 
+
+def _ts(days_ago: int) -> str:
+    from datetime import timedelta
+    return f"{(date.today() - timedelta(days=days_ago)).isoformat()}T12:00:00"
+
+
+def _ledger_state(period: str = "monthly") -> dict:
+    """Fixed state with no seeded transactions, so period/today maths are fully controlled."""
+    state = build_seed_state()
+    state["transactions"] = []
+    state["goals"] = []
+    state["budgets"]["essential_expenses"] = []
+    state["profile"].update({"available_balance": 10000, "expected_income": 0, "next_income_date": None, "budget_period": period})
+    return state
+
+
+class TodaySpentAndCategoryWindowTests(unittest.TestCase):
+    def test_logging_expense_does_not_double_count_today(self) -> None:
+        before = _ledger_state()
+        fc0 = compute_forecast(before, mode="daily")
+        after = _ledger_state()
+        after["profile"]["available_balance"] -= 100  # what POST /transactions does
+        after["transactions"].append({"type": "expense", "amount": 100, "category": "食", "mode": "daily", "timestamp": _ts(0)})
+        fc1 = compute_forecast(after, mode="daily")
+        self.assertEqual(fc1["today_spent"], 100)
+        self.assertEqual(fc1["daily_available_budget"], fc0["daily_available_budget"])
+        self.assertEqual(fc1["today_remaining_budget"], fc0["today_remaining_budget"] - 100)
+
+    def test_travel_logging_expense_does_not_double_count_today(self) -> None:
+        def travel_state(spent: int) -> dict:
+            st = _ledger_state()
+            today = date.today()
+            st["budgets"]["travel"] = {"budget_amount": 30000, "currency": "JPY", "start_date": today.isoformat(), "end_date": today.isoformat()}
+            if spent:
+                st["transactions"].append({"type": "expense", "amount": spent, "category": "食", "mode": "travel", "timestamp": _ts(0)})
+            return st
+        fc0 = compute_forecast(travel_state(0), mode="travel")
+        fc1 = compute_forecast(travel_state(1000), mode="travel")
+        self.assertEqual(fc1["daily_available_budget"], fc0["daily_available_budget"])
+        self.assertEqual(fc1["today_remaining_budget"], fc0["today_remaining_budget"] - 1000)
+
+    def test_category_totals_only_cover_current_period(self) -> None:
+        state = _ledger_state("monthly")
+        state["transactions"] = [
+            {"type": "expense", "amount": 50, "category": "食", "mode": "daily", "timestamp": _ts(0)},
+            {"type": "expense", "amount": 999, "category": "食", "mode": "daily", "timestamp": _ts(90)},
+        ]
+        self.assertEqual(compute_forecast(state, mode="daily")["category_totals"], {"食": 50})
+
+    def test_weekly_category_totals_start_on_monday(self) -> None:
+        state = _ledger_state("weekly")
+        wd = date.today().weekday()
+        state["transactions"] = [
+            {"type": "expense", "amount": 30, "category": "行", "mode": "daily", "timestamp": _ts(wd)},  # this Monday
+            {"type": "expense", "amount": 77, "category": "行", "mode": "daily", "timestamp": _ts(wd + 1)},  # last Sunday
+        ]
+        self.assertEqual(compute_forecast(state, mode="daily")["category_totals"], {"行": 30})
+
+
+_SAMPLE_TODAY = date(2026, 12, 4)  # Friday; 12/4 - 12/31 is 28 days
+
+
+def _sample_state(period: str = "monthly") -> dict:
+    """The worked example from the forecast-card spec: A=18,600, I=12,000, E=5,999, G=0."""
+    state = _ledger_state(period)
+    state["profile"].update({"available_balance": 18600, "expected_income": 12000, "next_income_date": "2026-12-10"})
+    state["budgets"]["essential_expenses"] = [{"name": "房租", "amount": 5999, "date": "2026-12-15", "paid": False}]
+    return state
+
+
+class ForecastCardFieldsTests(unittest.TestCase):
+    def test_monthly_example_numbers(self) -> None:
+        fc = compute_forecast(_sample_state(), mode="daily", today=_SAMPLE_TODAY)
+        self.assertEqual(fc["period_type"], "monthly")
+        self.assertEqual(fc["period_label"], "本月")
+        self.assertEqual((fc["period_start"], fc["period_end"], fc["remaining_days"]), ("2026-12-04", "2026-12-31", 28))
+        self.assertEqual(fc["formula"]["B_free_budget"], 24601)
+        self.assertEqual(fc["avg_daily_spendable"], 879)
+        self.assertEqual(fc["weather"], "sunny")
+        self.assertEqual(fc["weather_label"], "本月晴天｜資金寬裕")
+        self.assertEqual(fc["weather_summary"], "照目前步調，撐到月底沒問題，可以安心花。")
+
+    def test_weekly_and_payday_labels(self) -> None:
+        weekly = compute_forecast(_sample_state("weekly"), mode="daily", today=_SAMPLE_TODAY)
+        self.assertEqual((weekly["period_type"], weekly["period_label"], weekly["remaining_days"]), ("weekly", "本週", 3))
+        self.assertEqual(weekly["weather_label"], "本週晴天｜資金寬裕")
+        self.assertEqual(weekly["weather_summary"], "照目前步調，撐到週末沒問題，可以安心花。")
+        payday = compute_forecast(_sample_state("payday"), mode="daily", today=_SAMPLE_TODAY)
+        self.assertEqual((payday["period_type"], payday["period_label"], payday["remaining_days"]), ("payday", "本期", 7))
+        self.assertEqual(payday["weather_label"], "本期晴天｜資金寬裕")
+        self.assertEqual(payday["weather_summary"], "照目前步調，撐到下次入帳日沒問題，可以安心花。")
+
+    def test_payday_without_future_income_falls_back_to_monthly_label(self) -> None:
+        state = _sample_state("payday")
+        state["profile"]["next_income_date"] = "2026-12-01"
+        fc = compute_forecast(state, mode="daily", today=_SAMPLE_TODAY)
+        self.assertEqual((fc["period_type"], fc["period_label"], fc["period_end"]), ("monthly", "本月", "2026-12-31"))
+
+    def test_logging_expense_lowers_live_average_but_not_daily_limit(self) -> None:
+        before = _ledger_state()
+        fc0 = compute_forecast(before, mode="daily")
+        after = _ledger_state()
+        after["profile"]["available_balance"] -= 100
+        after["transactions"].append({"type": "expense", "amount": 100, "category": "食", "mode": "daily", "timestamp": _ts(0)})
+        fc1 = compute_forecast(after, mode="daily")
+        self.assertLess(fc1["avg_daily_spendable"], fc0["avg_daily_spendable"])
+        self.assertEqual(fc1["daily_available_budget"], fc0["daily_available_budget"])
+
+    def test_negative_free_budget_gives_zero_average_and_rainy_label(self) -> None:
+        state = _sample_state()
+        state["profile"]["available_balance"] = 100
+        state["profile"]["expected_income"] = 0
+        fc = compute_forecast(state, mode="daily", today=_SAMPLE_TODAY)
+        self.assertLess(fc["formula"]["B_free_budget"], 0)
+        self.assertEqual(fc["avg_daily_spendable"], 0)
+        self.assertEqual(fc["weather"], "rainy")
+        self.assertEqual(fc["weather_label"], "本月雨天｜資金吃緊")
+
+    def test_missing_data_label_has_no_period_prefix(self) -> None:
+        state = _sample_state()
+        state["profile"]["next_income_date"] = None
+        fc = compute_forecast(state, mode="daily", today=_SAMPLE_TODAY)
+        self.assertEqual(fc["weather_label"], "資料待補充")
+
+    def test_travel_forecast_fields(self) -> None:
+        state = _ledger_state()
+        state["budgets"]["travel"] = {"budget_amount": 30000, "currency": "JPY", "start_date": "2026-12-04", "end_date": "2026-12-08"}
+        state["transactions"] = [
+            {"type": "expense", "amount": 5000, "category": "食", "mode": "travel", "timestamp": "2026-12-04T12:00:00"},
+        ]
+        fc = compute_forecast(state, mode="travel", today=_SAMPLE_TODAY)
+        self.assertEqual((fc["period_type"], fc["period_label"], fc["currency"]), ("travel", "", "JPY"))
+        self.assertEqual(fc["remaining_days"], 5)
+        self.assertEqual(fc["formula"]["B_free_budget"], 25000)
+        self.assertEqual(fc["avg_daily_spendable"], 5000)
+        self.assertEqual(fc["weather_label"], "晴天｜旅費充裕")
+
+    def test_travel_average_is_zero_when_over_budget(self) -> None:
+        state = _ledger_state()
+        state["budgets"]["travel"] = {"budget_amount": 1000, "currency": "JPY", "start_date": "2026-12-04", "end_date": "2026-12-08"}
+        state["transactions"] = [
+            {"type": "expense", "amount": 1500, "category": "食", "mode": "travel", "timestamp": "2026-12-04T12:00:00"},
+        ]
+        fc = compute_forecast(state, mode="travel", today=_SAMPLE_TODAY)
+        self.assertEqual(fc["avg_daily_spendable"], 0)
+
+
+class ForecastCardRenderTests(unittest.TestCase):
+    """Render the real widgets.js forecast card with node and check the visible text."""
+
+    def _render(self, forecast: dict) -> str:
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        mod = (Path(__file__).parent / "static" / "widgets.js").resolve().as_uri()
+        code = (
+            "import(process.argv[1]).then(m=>{let s='';process.stdin.on('data',d=>s+=d).on('end',()=>"
+            "process.stdout.write(m.renderWidget('cashflow_forecast',{forecast:JSON.parse(s),profile:{}},{})))})"
+        )
+        out = subprocess.run([node, "-e", code, mod], input=json.dumps(forecast), capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout
+
+    def test_monthly_example_card(self) -> None:
+        html = self._render(compute_forecast(_sample_state(), mode="daily", today=_SAMPLE_TODAY))
+        for text in (
+            "12 月財務預報", "12/4 – 12/31・剩 28 天", "本月晴天｜資金寬裕", "照目前步調，撐到月底沒問題，可以安心花。",
+            "目前帳上可用", "NT$ 18,600", "本月預計入帳", "+NT$ 12,000", "本月必要支出", "−NT$ 5,999",
+            "本月存進目標", "−NT$ 0", "本月目前剩餘", "NT$ 24,601", "平均每天可花", "NT$ 879", "今天還能花",
+        ):
+            self.assertIn(text, html)
+        for jargon in ("(A)", "(I)", "(E)", "(B)"):
+            self.assertNotIn(jargon, html)
+
+    def test_weekly_and_payday_titles(self) -> None:
+        weekly = self._render(compute_forecast(_sample_state("weekly"), mode="daily", today=_SAMPLE_TODAY))
+        self.assertIn("本週財務預報", weekly)
+        self.assertIn("本週目前剩餘", weekly)
+        payday = self._render(compute_forecast(_sample_state("payday"), mode="daily", today=_SAMPLE_TODAY))
+        self.assertIn("本期財務預報", payday)
+        self.assertIn("本期目前剩餘", payday)
+
+    def test_overspent_today_note(self) -> None:
+        fc = compute_forecast(_sample_state(), mode="daily", today=_SAMPLE_TODAY)
+        fc["today_remaining_budget"] = -150
+        self.assertIn("今天已超出 NT$ 150", self._render(fc))
+
+    def test_travel_card_uses_trip_currency(self) -> None:
+        state = _ledger_state()
+        state["budgets"]["travel"] = {"budget_amount": 30000, "currency": "JPY", "destination": "日本旅行", "start_date": "2026-12-04", "end_date": "2026-12-08"}
+        state["transactions"] = [{"type": "expense", "amount": 5000, "category": "食", "mode": "travel", "timestamp": "2026-12-04T12:00:00"}]
+        html = self._render(compute_forecast(state, mode="travel", today=_SAMPLE_TODAY))
+        for text in ("日本旅行預報", "12/4 – 12/8・剩 5 天", "旅行總預算", "JPY 30,000", "已花旅費", "−JPY 5,000", "旅費目前剩餘", "JPY 25,000", "平均每天可花", "JPY 5,000"):
+            self.assertIn(text, html)
+        self.assertNotIn("NT$", html)
+
+
+class PythonJsEngineParityTests(unittest.TestCase):
+    """Run the offline JS engine on the same states and require identical key outputs."""
+
+    KEYS = (
+        "today_spent", "today_remaining_budget", "daily_available_budget", "category_totals", "formula",
+        "period_type", "period_label", "avg_daily_spendable", "remaining_days",
+        "weather", "weather_label", "weather_summary",
+    )
+
+    def _js_forecast(self, state: dict, mode: str, today: str | None = None) -> dict:
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        engine = (Path(__file__).parent / "static" / "local_engine.js").resolve().as_uri()
+        code = (
+            "import(process.argv[1]).then(m=>{let s='';process.stdin.on('data',d=>s+=d).on('end',()=>"
+            "process.stdout.write(JSON.stringify(m.computeForecast(JSON.parse(s),process.argv[2],process.argv[3]||null))))})"
+        )
+        out = subprocess.run([node, "-e", code, engine, mode, today or ""], input=json.dumps(state), capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def _assert_same(self, state: dict, mode: str, today: date | None = None) -> None:
+        py = compute_forecast(state, mode=mode, today=today)
+        js = self._js_forecast(state, mode, today.isoformat() if today else None)
+        for key in self.KEYS:
+            if key in py or key in js:
+                self.assertEqual(py.get(key), js.get(key), f"{mode}:{key}")
+
+    def test_seed_state_matches(self) -> None:
+        for mode in ("daily", "travel"):
+            self._assert_same(build_seed_state(), mode)
+
+    def test_sample_state_matches_for_every_period_on_fixed_date(self) -> None:
+        for period in ("monthly", "weekly", "payday"):
+            self._assert_same(_sample_state(period), "daily", _SAMPLE_TODAY)
+        low = _sample_state()
+        low["profile"].update({"available_balance": 100, "expected_income": 0})
+        self._assert_same(low, "daily", _SAMPLE_TODAY)  # rainy
+        missing = _sample_state()
+        missing["profile"]["next_income_date"] = None
+        self._assert_same(missing, "daily", _SAMPLE_TODAY)  # missing data
+        fallback = _sample_state("payday")
+        fallback["profile"]["next_income_date"] = "2026-12-01"
+        self._assert_same(fallback, "daily", _SAMPLE_TODAY)  # payday falls back to monthly
+
+    def test_travel_state_matches_on_fixed_date(self) -> None:
+        for budget in (30000, 1000):
+            state = _ledger_state()
+            state["budgets"]["travel"] = {"budget_amount": budget, "currency": "JPY", "start_date": "2026-12-04", "end_date": "2026-12-08"}
+            state["transactions"] = [
+                {"type": "expense", "amount": 5000, "category": "食", "mode": "travel", "timestamp": "2026-12-04T12:00:00"},
+            ]
+            self._assert_same(state, "travel", _SAMPLE_TODAY)
+
+    def test_logged_expense_state_matches_for_every_period(self) -> None:
+        for period in ("monthly", "weekly", "payday"):
+            state = _ledger_state(period)
+            state["profile"]["available_balance"] = 9700
+            state["profile"]["next_income_date"] = _ts(-12)[:10]
+            state["profile"]["expected_income"] = 12000
+            state["transactions"] = [
+                {"type": "expense", "amount": 120, "category": "食", "mode": "daily", "timestamp": _ts(0)},
+                {"type": "expense", "amount": 80, "category": "行", "mode": "daily", "timestamp": _ts(3)},
+                {"type": "expense", "amount": 500, "category": "食", "mode": "daily", "timestamp": _ts(45)},
+                {"type": "expense", "amount": 300, "category": "食", "mode": "travel", "timestamp": _ts(0)},
+            ]
+            self._assert_same(state, "daily")
+            self._assert_same(state, "travel")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
