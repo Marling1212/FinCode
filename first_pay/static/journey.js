@@ -24,13 +24,29 @@ const FUTURE_GOALS = [
   "每年出國旅行",
 ];
 
-const FUTURE_STEPS = [
-  { key: "age30", label: "30 歲", title: "30 歲的你，在過什麼生活？", prompt: "想像一下 30 歲的自己，過著什麼樣的日子？（App 隨時可以修改）" },
-  { key: "years", label: "10 年", title: "距離 30 歲還有 7–10 年", prompt: "時間是新鮮人最大的本錢，不需要一次存很多，重點是提早開始。" },
-  { key: "amount", label: "多少錢", title: "大概需要準備多少？", prompt: "先抓一個安心的目標區間，之後每年薪水成長都能再往上調。" },
-  { key: "how", label: "怎麼投", title: "用什麼節奏慢慢累積？", prompt: "每月固定留一筆錢定期定額，不用每天盯盤，也不影響生活品質。" },
-  { key: "why", label: "為什麼", title: "你為什麼想開始這筆投資？", prompt: "記住這個理由，未來市場上下起伏時，它會幫你穩住腳步。" },
+const FUTURE_AMOUNTS = [
+  { val: 300000, label: "30 萬" },
+  { val: 500000, label: "50 萬" },
+  { val: 1000000, label: "100 萬" },
+  { val: 2000000, label: "200 萬" },
 ];
+
+const FUTURE_METHODS = ["定存", "定期定額", "單筆"];
+
+const FUTURE_STEPS = [
+  { key: "age30", label: "30 歲", title: "30 歲的你，在過什麼生活？", prompt: "想像一下 30 歲的自己，過著什麼樣的日子？（隨時都能再調整）" },
+  { key: "amount", label: "多少錢", title: "這個目標大概需要多少錢？", prompt: "我會用年報酬 4% 幫你往回推，算出每個月只要準備多少。" },
+  { key: "how", label: "怎麼投", title: "你想用哪種方式慢慢累積？", prompt: "不用一次拿出一大筆錢，選一個讓生活最輕鬆的節奏。" },
+  { key: "calc", label: "試算結果", title: "每月需要投入的金額算好了", prompt: "這是照你的 30 歲目標，用年報酬 4%（7 年）往回推的結果。" },
+  { key: "why", label: "為什麼", title: "我為什麼要投資", prompt: "市場起伏時，記得你當初為自己許下的這個理由。" },
+];
+
+export function computeMonthlyDca(targetAmount, years = 7, annualRate = 0.04) {
+  const r = annualRate / 12;
+  const n = years * 12;
+  if (r <= 0 || n <= 0) return Math.round(targetAmount / Math.max(1, n));
+  return Math.round((targetAmount * r) / (Math.pow(1 + r, n) - 1));
+}
 
 const CONSENT_ITEMS = [
   {
@@ -129,7 +145,9 @@ export const journeyState = {
   screen: "main",
   futureStepIdx: 0,
   selectedGoal: "出國進修",
-  dcaAmount: 3000,
+  futureTargetAmount: 300000,
+  futureMethod: "定期定額",
+  dcaAmount: 3101,
   consents: {
     investment_need: true,
     income: true,
@@ -150,7 +168,26 @@ export const journeyState = {
 };
 
 function renderMascotAvatar() {
-  return `<img src="mascot.png?v=20261204b" alt="First Pay 吉祥物" class="fp-mascot-avatar" />`;
+  return `
+    <span class="fp-shark-avatar" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 40 40" fill="none">
+        <path d="M20 4C12 4 6 12 6 22C6 30 12 35 20 35C28 35 34 30 34 22C34 12 28 4 20 4Z" fill="#A8182E"/>
+        <path d="M20 3L24 9L17 9L20 3Z" fill="#A8182E"/>
+        <ellipse cx="20" cy="25" rx="10" ry="7.5" fill="#FFFFFF"/>
+        <circle cx="14.5" cy="18" r="2.2" fill="#3A1A1E"/>
+        <circle cx="25.5" cy="18" r="2.2" fill="#3A1A1E"/>
+        <circle cx="15.1" cy="17.3" r="0.7" fill="#FFFFFF"/>
+        <circle cx="26.1" cy="17.3" r="0.7" fill="#FFFFFF"/>
+        <ellipse cx="11.5" cy="21" rx="2.5" ry="1.4" fill="#F4A3AE"/>
+        <ellipse cx="28.5" cy="21" rx="2.5" ry="1.4" fill="#F4A3AE"/>
+        <path d="M16 25.5C18 27.5 22 27.5 24 25.5" stroke="#3A1A1E" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </span>
+  `;
+}
+
+function svgBellIcon() {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
 }
 
 function renderMiniPlantSvg(waterCount) {
@@ -217,7 +254,7 @@ function renderScreen1Main() {
           <div class="fp-kicker">大四下・距離畢業 42 天</div>
           <h2 class="fp-title">早安，小魚</h2>
         </div>
-        <button type="button" class="fp-icon-btn" title="通知" data-toast="目前沒有新的帳務異常通知">🔔</button>
+        <button type="button" class="fp-icon-btn" title="通知" data-toast="目前沒有新的帳務異常通知">${svgBellIcon()}</button>
       </div>
 
       <div class="fp-card">
@@ -294,17 +331,17 @@ function renderScreen2Payday() {
         <div class="fp-card-sub">人生階段改變，為下一步做準備。</div>
         <div class="fp-transition-list">
           <div class="fp-transition-row">
-            <span class="fp-muted">本月生活費</span>
+            <span class="fp-strike">本月生活費</span>
             <span class="fp-arrow">→</span>
             <strong>薪水分配與固定支出</strong>
           </div>
           <div class="fp-transition-row">
-            <span class="fp-muted">畢業旅行</span>
+            <span class="fp-strike">畢業旅行</span>
             <span class="fp-arrow">→</span>
             <strong>緊急預備金（3 個月）</strong>
           </div>
           <div class="fp-transition-row">
-            <span class="fp-muted">理財小課</span>
+            <span class="fp-strike">理財小課</span>
             <span class="fp-arrow">→</span>
             <strong>開始投資前要知道的事</strong>
           </div>
@@ -330,27 +367,14 @@ function renderScreen2Payday() {
 }
 
 function renderScreen3Future() {
-  const step = FUTURE_STEPS[journeyState.futureStepIdx] || FUTURE_STEPS[0];
-  return `
-    <div class="fp-phone-body">
-      <div class="fp-top-nav-row">
-        <button type="button" class="fp-back-link" data-go="payday">‹ 返回</button>
-        <span class="fp-step-indicator">從未來往回推・${journeyState.futureStepIdx + 1} / 5</span>
-      </div>
+  const idx = journeyState.futureStepIdx;
+  const step = FUTURE_STEPS[idx] || FUTURE_STEPS[0];
+  const dca = journeyState.dcaAmount;
+  const free = 38000 - 24000 - 6000 - dca;
 
-      <h2 class="fp-title" style="margin-top:8px;">${step.title}</h2>
-
-      <div class="fp-step-pills">
-        ${FUTURE_STEPS.map(
-          (s, idx) => `
-          <button type="button" class="fp-step-pill ${idx === journeyState.futureStepIdx ? "active" : idx < journeyState.futureStepIdx ? "done" : ""}" data-future-step="${idx}">
-            ${s.label}
-          </button>`
-        ).join("")}
-      </div>
-
-      <p class="fp-lead-copy">${step.prompt}</p>
-
+  let stepBody = "";
+  if (idx === 0) {
+    stepBody = `
       <div class="fp-goal-grid">
         ${FUTURE_GOALS.map(
           (g) => `
@@ -359,10 +383,80 @@ function renderScreen3Future() {
           </button>`
         ).join("")}
       </div>
+    `;
+  } else if (idx === 1) {
+    stepBody = `
+      <div class="fp-goal-grid">
+        ${FUTURE_AMOUNTS.map(
+          (a) => `
+          <button type="button" class="fp-goal-pill ${journeyState.futureTargetAmount === a.val ? "selected" : ""}" data-target-amt="${a.val}">
+            ${a.label}
+          </button>`
+        ).join("")}
+      </div>
+    `;
+  } else if (idx === 2) {
+    stepBody = `
+      <div class="fp-goal-grid">
+        ${FUTURE_METHODS.map(
+          (m) => `
+          <button type="button" class="fp-goal-pill ${journeyState.futureMethod === m ? "selected" : ""}" data-future-method="${m}">
+            ${m}
+          </button>`
+        ).join("")}
+      </div>
+    `;
+  } else if (idx === 3) {
+    stepBody = `
+      <div class="fp-card">
+        <div class="fp-card-label">年報酬 4% 試算（7 年達成 ${fmtNum(journeyState.futureTargetAmount)} 元）</div>
+        <div class="fp-kpi-row">
+          <span class="fp-kpi-num">${fmtNum(dca)}</span>
+          <span class="fp-kpi-unit">元 / 每月</span>
+        </div>
+        <div class="fp-card-footer">
+          <span>方式：${journeyState.futureMethod}</span>
+          <span>扣掉固定與預備金後，自由花用剩 ${fmtNum(free)} 元</span>
+        </div>
+      </div>
+    `;
+  } else {
+    stepBody = `
+      <div class="fp-commit-card">
+        <div class="fp-commit-kicker">我的投資承諾卡</div>
+        <div class="fp-commit-title">為了 30 歲的「${journeyState.selectedGoal}」</div>
+        <div class="fp-commit-body">
+          我願意從第一份薪水開始，每月透過「${journeyState.futureMethod}」投入 ${fmtNum(dca)} 元，朝 ${fmtNum(journeyState.futureTargetAmount)} 元目標前進，同時保留 ${fmtNum(free)} 元安心生活。
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="fp-phone-body">
+      <div class="fp-top-nav-row">
+        <button type="button" class="fp-back-link" data-go="payday">‹ 返回</button>
+        <span class="fp-step-indicator">從未來往回推・${idx + 1} / 5</span>
+      </div>
+
+      <h2 class="fp-title" style="margin-top:8px;">${step.title}</h2>
+
+      <div class="fp-step-pills">
+        ${FUTURE_STEPS.map(
+          (s, sIdx) => `
+          <button type="button" class="fp-step-pill ${sIdx === idx ? "active" : sIdx < idx ? "done" : ""}" data-future-step="${sIdx}">
+            ${s.label}
+          </button>`
+        ).join("")}
+      </div>
+
+      <p class="fp-lead-copy">${step.prompt}</p>
+
+      ${stepBody}
 
       <div class="fp-sticky-bottom">
         <button type="button" class="fp-primary-btn" id="btnFutureNext">
-          ${journeyState.futureStepIdx < 4 ? "下一步" : "看看我的薪水分配"}
+          ${idx < 4 ? "下一步" : "帶入我的薪水分配"}
         </button>
       </div>
     </div>
@@ -373,9 +467,16 @@ function renderScreen4Plan() {
   const fixed = 24000;
   const emergency = 6000;
   const dca = journeyState.dcaAmount;
-  const free = 38000 - fixed - emergency - dca;
+  const free = Math.max(0, 38000 - fixed - emergency - dca);
   const yearly = dca * 12;
   const drawdown = Math.round(yearly * 0.8);
+  const computedDca = computeMonthlyDca(journeyState.futureTargetAmount);
+  const presets = Array.from(new Set([2000, computedDca, 5000])).sort((a, b) => a - b);
+
+  const pFixed = (fixed / 38000) * 100;
+  const pEmerg = (emergency / 38000) * 100;
+  const pDca = (dca / 38000) * 100;
+  const pFree = Math.max(0, 100 - pFixed - pEmerg - pDca);
 
   return `
     <div class="fp-phone-body">
@@ -384,7 +485,14 @@ function renderScreen4Plan() {
       </div>
 
       <h2 class="fp-title">38,000 如何分配</h2>
-      <div class="fp-card-sub" style="margin-bottom:14px;">照你的實際收支算</div>
+      <div class="fp-card-sub" style="margin-bottom:8px;">照你的實際收支與 30 歲目標試算</div>
+
+      <div class="fp-stacked-bar" aria-label="薪水四段分配比例">
+        <div class="fp-seg fixed" style="width:${pFixed.toFixed(1)}%;" title="固定支出"></div>
+        <div class="fp-seg emergency" style="width:${pEmerg.toFixed(1)}%;" title="緊急預備金"></div>
+        <div class="fp-seg dca" style="width:${pDca.toFixed(1)}%;" title="定期定額"></div>
+        <div class="fp-seg free" style="width:${pFree.toFixed(1)}%;" title="自由花用"></div>
+      </div>
 
       <div class="fp-card">
         <div class="fp-alloc-row">
@@ -402,7 +510,7 @@ function renderScreen4Plan() {
         </div>
         <div class="fp-alloc-row highlight">
           <div>
-            <div class="fp-alloc-name">定期定額</div>
+            <div class="fp-alloc-name">定期定額（${journeyState.futureMethod}）</div>
           </div>
           <strong class="fp-alloc-val green">${fmtNum(dca)}</strong>
         </div>
@@ -416,11 +524,11 @@ function renderScreen4Plan() {
 
       <div class="fp-segment-label">每月想投入多少？</div>
       <div class="fp-segment-group">
-        ${[2000, 3000, 5000]
+        ${presets
           .map(
             (amt) => `
             <button type="button" class="fp-segment-btn ${dca === amt ? "active" : ""}" data-dca="${amt}">
-              ${fmtNum(amt)}
+              ${fmtNum(amt)}${amt === computedDca ? "（目標試算）" : ""}
             </button>`
           )
           .join("")}
@@ -812,6 +920,21 @@ export function bindJourneyEvents(root, rerender, showToast) {
   root.querySelectorAll("[data-select-goal]").forEach((el) => {
     el.addEventListener("click", () => {
       journeyState.selectedGoal = el.dataset.selectGoal;
+      rerender();
+    });
+  });
+
+  root.querySelectorAll("[data-target-amt]").forEach((el) => {
+    el.addEventListener("click", () => {
+      journeyState.futureTargetAmount = Number(el.dataset.targetAmt);
+      journeyState.dcaAmount = computeMonthlyDca(journeyState.futureTargetAmount);
+      rerender();
+    });
+  });
+
+  root.querySelectorAll("[data-future-method]").forEach((el) => {
+    el.addEventListener("click", () => {
+      journeyState.futureMethod = el.dataset.futureMethod;
       rerender();
     });
   });

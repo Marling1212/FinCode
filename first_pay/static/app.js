@@ -7,6 +7,7 @@ import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsVie
 import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204d";
 import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204d";
 import { bindBudgetlyEvents, renderBudgetlyView } from "./budgetly.js?v=20261204e";
+import { isStaticHost, localApi } from "./local_engine.js?v=20261204f";
 
 let snapshot = null;
 let currentView = "dashboard";
@@ -22,15 +23,32 @@ let mascotMemoryOpen = false;
 const API_TIMEOUT_MS = 30000; // Bedrock answers can take ~10s; local fallback is instant
 const inflightWrites = new Map();
 let lastApiFailAt = 0;
+function ensureOfflineBadge() {
+  if (typeof document === "undefined") return;
+  let badge = document.getElementById("offlineEngineBadge");
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.id = "offlineEngineBadge";
+    badge.className = "offline-engine-badge";
+    badge.textContent = "線上體驗模式（本機確定性引擎）";
+    document.body.appendChild(badge);
+  }
+}
+
 /**
- * Never throws. On timeout / network / server errors it shows a friendly toast and returns the CURRENT
- * snapshot (plus _failed:true) so every caller can keep doing `snapshot = res.snapshot; render()`.
+ * Never throws. Automatically detects static hosting (e.g. github.io) or backend
+ * network/timeout failures and seamlessly falls back to the deterministic Local JS Engine.
  * Identical in-flight writes are shared, so double-clicks cannot create duplicate records.
  */
 async function api(path, method = "GET", body = null, opts = {}) {
   const key = method === "GET" ? "" : `${method} ${path} ${JSON.stringify(body)}`;
   if (key && inflightWrites.has(key)) return inflightWrites.get(key);
   const run = (async () => {
+    if (offlineMode || isStaticHost()) {
+      offlineMode = true;
+      ensureOfflineBadge();
+      return localApi(path, method, body);
+    }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
     try {
@@ -43,16 +61,16 @@ async function api(path, method = "GET", body = null, opts = {}) {
       } catch (_e) {
         data = null;
       }
+      if (res.status === 400 && data && typeof data.error === "string") {
+        if (!opts.silent) showToast(data.error, true);
+        return { ...(snapshot || {}), snapshot, _failed: true, error: data.error };
+      }
       if (!res.ok || data === null) throw new Error((data && data.error) || `HTTP ${res.status}`);
       return data;
-    } catch (err) {
-      lastApiFailAt = Date.now();
-      const msg =
-        err && err.name === "AbortError"
-          ? "連線有點慢，已保留目前畫面，請稍後再試一次"
-          : "暫時連不上，已保留目前畫面，請再試一次";
-      if (!opts.silent) showToast(msg, true);
-      return { ...(snapshot || {}), snapshot, _failed: true, error: msg };
+    } catch (_err) {
+      offlineMode = true;
+      ensureOfflineBadge();
+      return localApi(path, method, body);
     } finally {
       clearTimeout(timer);
     }
@@ -126,22 +144,37 @@ function renderDashboardView() {
   const pendingProposal = snapshot.dashboard?.pending_proposal;
   const aiUnlock = snapshot.ai_unlock || { unlocked: true, score: 4, total: 4 };
 
+  const paydayBannerHtml =
+    mode === "daily"
+      ? `<button type="button" class="fp-daily-payday-banner" id="btnDailyPaydayDemo">
+          <span class="fp-daily-payday-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+          </span>
+          <span class="fp-daily-payday-text">
+            <strong>Demo：模擬「第一份薪水入帳」</strong>
+            <span>點這裡跳到 7 月 5 日</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E4C7CA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>`
+      : "";
+
   return `
+    ${paydayBannerHtml}
     <div class="layout-grid">
       <div class="widget-grid">
         ${widgetsHtml}
       </div>
 
-      <!-- AI Agent & Adaptation Panel (F06, F07) -->
+      <!-- Partner & Adaptation Panel (F06, F07) -->
       <aside class="card chat-panel">
         <div class="card-header">
           <div class="mascot-header">
             <div>
-              <span class="card-title">First Pay 吉祥物助手</span>
-              <div class="card-sub">AI 理解需求 · 程式精準計算（解鎖度 ${aiUnlock.score}/${aiUnlock.total}）</div>
+              <span class="card-title">First Pay 小鯊魚夥伴</span>
+              <div class="card-sub">我陪你一起看你的錢 · 程式精準計算（解鎖度 ${aiUnlock.score}/${aiUnlock.total}）</div>
             </div>
           </div>
-          <button class="btn btn-sm" id="btnProposeAdapt">✨ 建議新儀表板</button>
+          <button class="btn btn-sm" id="btnProposeAdapt">調整我的儀表板</button>
         </div>
 
         ${renderMascotStage(snapshot, { isLoading: isMascotLoading, memoryOpen: mascotMemoryOpen })}
@@ -295,6 +328,15 @@ function bindViewEvents() {
     bindBudgetlyEvents(main, render, showToast);
     return;
   }
+  const btnPaydayDemo = document.getElementById("btnDailyPaydayDemo");
+  if (btnPaydayDemo) {
+    btnPaydayDemo.addEventListener("click", () => {
+      journeyState.screen = "payday";
+      currentView = "journey";
+      render();
+    });
+  }
+
   // Quick Expense Form
   const quickForm = document.getElementById("quickExpenseForm");
   if (quickForm) {
@@ -1235,21 +1277,15 @@ function showEveningLoopModal() {
 }
 
 async function init() {
+  if (isStaticHost()) {
+    offlineMode = true;
+    ensureOfflineBadge();
+  }
   const first = await api("/state", "GET", null, { silent: true });
   if (first._failed) {
     offlineMode = true;
-    // Static hosting fallback (e.g., GitHub Pages) so the 8-screen UI/UX works offline
-    snapshot = {
-      active_mode: "daily",
-      goals: [],
-      transactions: [],
-      forecast: { today_remaining_budget: 354, weather_label: "晴朗", currency: "TWD" },
-      reviews: { daily: { total_expense: 0, today_remaining_budget: 354, count: 0 } },
-      dashboard: { mode_configs: { daily: { widgets: [] } } },
-      agent_memory: { chat_history: [] },
-      ai_unlock: { unlocked: true, score: 4, total: 4 },
-    };
-    currentView = "journey";
+    ensureOfflineBadge();
+    snapshot = await localApi("/state", "GET");
   } else {
     snapshot = first;
   }

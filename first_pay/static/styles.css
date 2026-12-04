@@ -1,24 +1,28 @@
 :root {
-  --bg: #f4f6f4;
+  --bg: #fff6f2;
+  --bg-gradient: linear-gradient(180deg, #fff6f2 0%, #fce1dc 100%);
+  --advisor-bg: #fbf1ee;
   --surface: #ffffff;
-  --surface-elevated: #eff3ee;
-  --border: #e5e8e5;
-  --primary: #0e6b4e;
-  --primary-hover: #0b553e;
-  --primary-soft: rgba(14, 107, 78, 0.11);
-  --dark-hero: #14221c;
-  --mint: #e6f2ed;
+  --surface-elevated: #fde9e7;
+  --border: #f2e0db;
+  --primary: #a8182e;
+  --primary-hover: #8b1325;
+  --primary-soft: rgba(168, 24, 46, 0.1);
+  --dark-hero: #3a1a1e;
+  --ink: #3a1a1e;
+  --mint: #fde9e7;
+  --accent-pink: #f4a3ae;
   --amber: #d99b26;
-  --muted-box: #efefea;
-  --text: #111815;
-  --text-muted: #5c6660;
+  --muted-box: #fbf1ee;
+  --text: #3a1a1e;
+  --text-muted: #7a5458;
   --sun: #e0a938;
-  --cloud: #7b93a6;
-  --rain: #4d80b8;
-  --danger: #c95454;
-  --radius: 16px;
+  --cloud: #8f6b70;
+  --rain: #b84d5e;
+  --danger: #c93b4b;
+  --radius: 18px;
   --radius-sm: 12px;
-  --shadow: 0 4px 18px rgba(17, 24, 21, 0.05);
+  --shadow: none;
 }
 
 * {
@@ -28,7 +32,8 @@
 body {
   margin: 0;
   font-family: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  background: var(--bg);
+  background: var(--bg-gradient);
+  background-attachment: fixed;
   color: var(--text);
   line-height: 1.55;
 }
@@ -2538,4 +2543,192 @@ html.large-plain .chip { min-height: 44px; }
     transform: scale(1.18);
     opacity: 1;
   }
+}
+
+.offline-engine-badge {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 9998;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 41, 46, 0.78);
+  color: #d5f4f1;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+@media (max-width: 520px) {
+  .offline-engine-badge {
+    left: 10px;
+    bottom: 10px;
+    font-size: 10px;
+    padding: 4px 8px;
+  }
+}
+
+
+/* =========================================================
+   Little Shark Partner Design System Overrides & Components
+   ========================================================= */
+.fp-phone-frame {
+  background: var(--bg-gradient);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.fp-advisor-shell {
+  max-width: 1280px;
+  background: var(--advisor-bg);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.fp-card,
+.card {
+  border-radius: 18px;
+  border: 1px solid #f2e0db;
+  box-shadow: none;
+}
+
+.fp-mint-card {
+  background: #fde9e7;
+  border: 1px solid #f4d0ce;
+}
+
+.fp-companion-name {
+  color: var(--primary);
+}
+
+.fp-companion-body {
+  color: var(--ink);
+}
+
+.fp-req-badge,
+.fp-mint-badge {
+  background: #f4a3ae;
+  color: #3a1a1e;
+}
+
+.fp-hero-amount {
+  color: #f4a3ae;
+}
+
+.fp-strike {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+/* 4-Segment Horizontal Stacked Allocation Bar */
+.fp-stacked-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #f5e6e3;
+  margin: 8px 0 12px;
+  gap: 2px;
+}
+
+.fp-seg {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.fp-seg.fixed { background: #3a1a1e; }
+.fp-seg.emergency { background: #7a5458; }
+.fp-seg.dca { background: #a8182e; }
+.fp-seg.free { background: #f4a3ae; }
+
+/* Dark "Why I Invest" Commitment Card (Future Step 5) */
+.fp-commit-card {
+  background: #3a1a1e;
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fp-commit-kicker {
+  font-size: 0.75rem;
+  color: #f4a3ae;
+  font-weight: 700;
+}
+
+.fp-commit-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+
+.fp-commit-body {
+  font-size: 0.85rem;
+  color: #f7e4e2;
+  line-height: 1.6;
+}
+
+/* Daily Mode Top Payday Quick Banner */
+.fp-daily-payday-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: #3a1a1e;
+  color: #ffffff;
+  border: 1px solid #4e262b;
+  border-radius: 18px;
+  padding: 14px 18px;
+  cursor: pointer;
+  margin-bottom: 14px;
+}
+
+.fp-daily-payday-banner:hover {
+  background: #482126;
+}
+
+.fp-daily-payday-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #f4a3ae;
+  color: #3a1a1e;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.fp-daily-payday-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.fp-daily-payday-text strong {
+  font-size: 0.92rem;
+}
+
+.fp-daily-payday-text span {
+  font-size: 0.78rem;
+  color: #e4c7ca;
+}
+
+/* Little Shark Partner SVG Avatar */
+.fp-shark-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid #f4a3ae;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
 }
