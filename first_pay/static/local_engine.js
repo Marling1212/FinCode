@@ -375,6 +375,14 @@ function periodBounds(budgetPeriod, today, nextIncomeDate) {
   return [today, endOfMonth];
 }
 
+function categoryWindowStart(budgetPeriod, today, nextIncomeDate) {
+  if (budgetPeriod === "weekly") return addDays(today, -((today.getDay() + 6) % 7));
+  if (budgetPeriod === "payday" && nextIncomeDate && daysBetween(today, nextIncomeDate) > 0) {
+    return addDays(nextIncomeDate, -30);
+  }
+  return new Date(today.getFullYear(), today.getMonth(), 1);
+}
+
 function computeTravelForecast(state, today) {
   const travel = state.budgets?.travel || {};
   const transactions = state.transactions || [];
@@ -394,11 +402,12 @@ function computeTravelForecast(state, today) {
     .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
 
   const remainingBudget = totalBudget - travelSpent;
-  const dailyAllowance = roundCurrency(Math.max(0, remainingBudget) / Math.max(1, remainingDays));
   const todayStr = formatDate(today);
   const todaySpent = transactions
     .filter((tx) => tx.type === "expense" && tx.mode === "travel" && String(tx.timestamp || "").startsWith(todayStr))
     .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+  // travelSpent already includes today's spend; add it back so today_remaining is not double-counted
+  const dailyAllowance = roundCurrency(Math.max(0, remainingBudget + todaySpent) / Math.max(1, remainingDays));
 
   let weather = "sunny";
   let label = "晴天｜旅費充裕";
@@ -487,12 +496,15 @@ export function computeForecast(state, modeOverride = null) {
   const piggyBankBalance = Number(budgets.piggy_bank_balance || 0);
 
   const B = A + I - E - G;
-  const dailyAvailable = B > 0 ? roundCurrency(B / remainingDays) : 0;
 
   const todayStr = formatDate(today);
   const todaySpent = transactions
     .filter((tx) => tx.type === "expense" && tx.mode !== "travel" && String(tx.timestamp || "").startsWith(todayStr))
     .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
+  // A is already reduced by today's logged expenses, so add them back before splitting
+  // the budget across days; otherwise today's spend is subtracted twice from todayRemaining.
+  const bTodayBase = B + todaySpent;
+  const dailyAvailable = bTodayBase > 0 ? roundCurrency(bTodayBase / remainingDays) : 0;
   const todayRemaining = roundCurrency(dailyAvailable - todaySpent);
 
   const sevenDaysAgo = formatDate(addDays(today, -6));
@@ -544,8 +556,11 @@ export function computeForecast(state, modeOverride = null) {
   }
 
   const categoryTotals = {};
+  const catStart = formatDate(categoryWindowStart(profile.budget_period || "monthly", today, nextIncomeDate));
+  const catEnd = formatDate(endDate);
   for (const tx of transactions) {
-    if (tx.type === "expense" && tx.mode !== "travel") {
+    const txDay = String(tx.timestamp || "").slice(0, 10);
+    if (tx.type === "expense" && tx.mode !== "travel" && txDay >= catStart && txDay <= catEnd) {
       const cat = tx.category || "其他";
       categoryTotals[cat] = (categoryTotals[cat] || 0) + roundCurrency(tx.amount || 0);
     }

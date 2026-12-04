@@ -5,7 +5,7 @@
 import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204n";
 import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204n";
 import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204n";
-import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204m";
+import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204q";
 import { bindBudgetlyEvents, renderBudgetlyView } from "./budgetly.js?v=20261204e";
 import { isStaticHost, localApi } from "./local_engine.js?v=20261204n";
 
@@ -164,92 +164,6 @@ function renderDashboardView() {
       <div class="widget-grid">
         ${widgetsHtml}
       </div>
-
-      <!-- Partner & Adaptation Panel (F06, F07) -->
-      <aside class="card chat-panel">
-        <div class="card-header">
-          <div class="mascot-header">
-            <img src="/mascot.png" alt="小豆芽吉祥物" class="mascot-avatar" style="width:36px;height:36px;border-radius:50%;object-fit:cover;" />
-            <div>
-              <span class="card-title">First Pay 小豆芽 AI 小幫手</span>
-              <div class="card-sub">我陪你一起看你的錢 · 程式精準計算（解鎖度 ${aiUnlock.score}/${aiUnlock.total}）</div>
-            </div>
-          </div>
-          <button class="btn btn-sm" id="btnProposeAdapt">調整我的儀表板</button>
-        </div>
-
-        ${renderMascotStage(snapshot, { isLoading: isMascotLoading, memoryOpen: mascotMemoryOpen })}
-
-        <div class="chat-messages" id="chatMessages">
-          ${chatHistory
-            .slice(-10)
-            .map((m) => `<div class="bubble ${m.role === "user" ? "user" : "assistant"}">${escapeHtml(m.content)}</div>`)
-            .join("")}
-        </div>
-
-        ${
-          pendingExpenseDraft
-            ? `<div class="proposal-box">
-                <strong>極簡記帳草稿</strong>
-                <div class="muted" style="margin:6px 0;">
-                  ${escapeHtml(pendingExpenseDraft.note)}（${escapeHtml(pendingExpenseDraft.category)}）· ${fmtMoney(pendingExpenseDraft.amount)}
-                </div>
-                <div style="display:flex;gap:8px;">
-                  <button class="btn btn-sm btn-primary" id="btnConfirmExpenseDraft">確認記帳</button>
-                  <button class="btn btn-sm" id="btnCancelExpenseDraft">取消</button>
-                </div>
-              </div>`
-            : ""
-        }
-
-        ${
-          pendingGoalDraft
-            ? `<div class="proposal-box">
-                <strong>生活目標試算草稿（程式計算）</strong>
-                <div class="stack" style="font-size:0.83rem;margin:8px 0;">
-                  <div class="row-between"><span class="muted">目標名稱</span><strong>${escapeHtml(pendingGoalDraft.goal_name)}</strong></div>
-                  <div class="row-between"><span class="muted">目標金額</span><span>${fmtMoney(pendingGoalDraft.target_amount)}</span></div>
-                  <div class="row-between"><span class="muted">已準備金額</span><span>${fmtMoney(pendingGoalDraft.current_amount)}</span></div>
-                  <div class="row-between"><span class="muted">剩餘資金缺口</span><strong>${fmtMoney(pendingGoalDraft.remaining_gap)}</strong></div>
-                  <div class="row-between"><span class="muted">每月需準備</span><span>${fmtMoney(pendingGoalDraft.monthly_required)}（進度 ${pendingGoalDraft.progress_pct}%）</span></div>
-                </div>
-                <div style="display:flex;gap:8px;">
-                  <button class="btn btn-sm btn-primary" id="btnConfirmGoalDraft">確認建立目標並加入預報</button>
-                  <button class="btn btn-sm" id="btnCancelGoalDraft">取消</button>
-                </div>
-              </div>`
-            : ""
-        }
-
-        ${
-          pendingProposal
-            ? `<div class="proposal-box">
-                <strong>建議的新儀表板（試用 ${pendingProposal.trial_days || 3} 天）</strong>
-                <div class="muted" style="margin:4px 0;">理由：${escapeHtml(pendingProposal.reason)}</div>
-                <div class="proposal-cards">
-                  ${(pendingProposal.widgets || [])
-                    .map(
-                      (w) =>
-                        `<div class="proposal-mini">${escapeHtml(snapshot.widget_catalog?.[w]?.title || w)}</div>`
-                    )
-                    .join("")}
-                </div>
-                <div class="muted" style="margin-bottom:8px;">分類：${escapeHtml((pendingProposal.categories || []).join(" · "))}</div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button class="btn btn-sm btn-primary" id="btnApplyProposal">接受調整</button>
-                  <button class="btn btn-sm" id="btnModifyProposal">再修改</button>
-                  <button class="btn btn-sm" id="btnRejectProposal">維持原樣</button>
-                </div>
-              </div>`
-            : ""
-        }
-
-        <form id="chatForm" style="display:flex;gap:8px;">
-          <input id="chatInput" type="text" placeholder="跟小豆芽說說你的花費、目標或生活計畫..." required />
-          <button type="submit" class="btn btn-primary" style="white-space:nowrap;">送出</button>
-        </form>
-        ${renderDynamicChatShortcuts(snapshot, chatHistory)}
-      </aside>
     </div>
   `;
 }
@@ -273,6 +187,7 @@ function closeDemoMenu() {
 }
 function render() {
   if (!snapshot) return;
+  window.dispatchEvent(new CustomEvent("fp:snapshot-updated", { detail: snapshot }));
   const isRm = currentView === "journey" && journeyState.screen === "advisor";
   document.getElementById("btnViewRm")?.classList.toggle("active", isRm);
   document.getElementById("btnViewCustomer")?.classList.toggle("active", !isRm);
@@ -951,7 +866,7 @@ function bindViewEvents() {
       openModal(`
         <h3>模擬銀行服務入口說明</h3>
         <p class="muted"><strong>${escapeHtml(btn.dataset.mockBank)}</strong></p>
-        <p>此功能為 First Pay 與華南銀行未來對接的模擬情境展示。只有在您明確授權並確認後，才會導向正式金融服務或傳遞必要摘要，不會自動交易或讀取未授權資料。</p>
+        <p>此功能為 Future Pal 與華南銀行未來對接的模擬情境展示。只有在您明確授權並確認後，才會導向正式金融服務或傳遞必要摘要，不會自動交易或讀取未授權資料。</p>
         <div style="text-align:right;"><button class="btn btn-primary" id="closeModalBtn">了解</button></div>
       `);
       document.getElementById("closeModalBtn").onclick = closeModal;
@@ -961,7 +876,7 @@ function bindViewEvents() {
   const btnCopyShare = document.getElementById("btnCopyShareCard");
   if (btnCopyShare) {
     btnCopyShare.addEventListener("click", async () => {
-      const text = `我在 First Pay 的本月生活節奏：穩定記帳 ${snapshot.reviews?.monthly?.count || 0} 筆，理財花園培育「${snapshot.rewards?.current_plant}」中！`;
+      const text = `我在 Future Pal 的本月生活節奏：穩定記帳 ${snapshot.reviews?.monthly?.count || 0} 筆，理財花園培育「${snapshot.rewards?.current_plant}」中！`;
       try {
         await navigator.clipboard.writeText(text);
         showToast("已複製不含個資的分享文案");
@@ -1086,8 +1001,10 @@ function startOnboardingWizard() {
   const renderStep = () => {
     if (step === 1) {
       openModal(`
-        <div class="badge">步驟 1 / 5 · 認識 First Pay</div>
-        <h2 style="margin:8px 0;">first pay.</h2>
+        <div class="badge">步驟 1 / 5 · 認識 Future Pal</div>
+        <h2 style="margin:8px 0 2px;">Future Pal</h2>
+        <div style="font-weight:700;color:var(--primary);">Know today. Own tomorrow.</div>
+        <div class="muted" style="margin-bottom:8px;">Your AI Financial Companion.</div>
         <p class="muted">生活在變，銀行也應該跟著你變。我們提供四種共用同一份帳本的模式：</p>
         <div class="stack" style="margin:12px 0;font-size:0.86rem;">
           <div>🏠 <strong>日常模式</strong>：每天告訴你今天還能花多少</div>
@@ -1244,7 +1161,7 @@ function startOnboardingWizard() {
         closeModal();
         currentView = "dashboard";
         render();
-        showToast("歡迎來到 First Pay！你的日常儀表板已就緒");
+        showToast("歡迎來到 Future Pal！你的日常儀表板已就緒");
       };
     }
   };
@@ -1392,6 +1309,7 @@ async function init() {
   });
 
   render();
+  window.dispatchEvent(new CustomEvent("fp:snapshot-updated", { detail: snapshot }));
 }
 
 window.__fpApp = {

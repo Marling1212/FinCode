@@ -152,7 +152,7 @@ export function renderExtrasView(snapshot) {
     {
       tag: goals.length ? "符合目標儲蓄需求" : "新手推薦",
       title: "SnY 數位帳戶 高利活存子帳戶（模擬入口）",
-      desc: "將 First Pay 的「目標預留資金」實際獨立存放在專屬子帳戶。",
+      desc: "將 Future Pal 的「目標預留資金」實際獨立存放在專屬子帳戶。",
     },
     {
       tag: "薪轉客群升級",
@@ -213,7 +213,7 @@ export function renderExtrasView(snapshot) {
           <button class="btn btn-sm" id="btnCopyShareCard">複製分享文案</button>
         </div>
         <div style="background:linear-gradient(135deg, #2d5a4c, #1f4237);color:#ffffff;border-radius:14px;padding:18px;">
-          <div style="font-weight:800;font-size:1.1rem;">first pay. ｜ 本月生活節奏回顧</div>
+          <div style="font-weight:800;font-size:1.1rem;">Future Pal ｜ 本月生活節奏回顧</div>
           <div style="color:#d6e7df;font-size:0.82rem;margin:6px 0 12px;">生活在變，銀行也應該跟著你變。</div>
           <div style="display:flex;flex-wrap:wrap;gap:16px;">
             <div><span style="color:#c4dbd0;font-size:0.78rem;">記帳習慣</span><br/><strong>${rev.count || 0} 筆穩定紀錄</strong></div>

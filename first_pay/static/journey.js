@@ -105,7 +105,7 @@ const ADVISOR_CLIENTS = [
     name: "陳小魚",
     age: 23,
     sub: "定期定額諮詢・7/8 12:30 視訊",
-    meta: "7 月起薪轉戶・學生時期使用 First Pay 14 個月",
+    meta: "7 月起薪轉戶・學生時期使用 Future Pal 14 個月",
     needs: "想每月定期定額 {dca} 元，放 5 年以上。已理解「可能虧損」，問過「跌了要不要先暫停每月扣款」。尚未決定標的。",
     concerns: [
       "市場下跌時，要不要先暫停每月扣款",
@@ -118,7 +118,7 @@ const ADVISOR_CLIENTS = [
     name: "王同學",
     age: 22,
     sub: "第一份薪水規劃・待預約",
-    meta: "8 月起薪轉戶・學生時期使用 First Pay 6 個月",
+    meta: "8 月起薪轉戶・學生時期使用 Future Pal 6 個月",
     needs: "剛收到錄取通知，想了解薪水入帳後如何分配生活費、緊急預備金與小額投資。",
     concerns: [
       "剛畢業還沒存到緊急預備金，該先存錢還是先投資",
@@ -169,19 +169,8 @@ export const journeyState = {
 
 function renderMascotAvatar() {
   return `
-    <span class="fp-shark-avatar" aria-hidden="true">
-      <svg width="30" height="30" viewBox="0 0 40 40" fill="none">
-        <path d="M20 4C12 4 6 12 6 22C6 30 12 35 20 35C28 35 34 30 34 22C34 12 28 4 20 4Z" fill="#A8182E"/>
-        <path d="M20 3L24 9L17 9L20 3Z" fill="#A8182E"/>
-        <ellipse cx="20" cy="25" rx="10" ry="7.5" fill="#FFFFFF"/>
-        <circle cx="14.5" cy="18" r="2.2" fill="#3A1A1E"/>
-        <circle cx="25.5" cy="18" r="2.2" fill="#3A1A1E"/>
-        <circle cx="15.1" cy="17.3" r="0.7" fill="#FFFFFF"/>
-        <circle cx="26.1" cy="17.3" r="0.7" fill="#FFFFFF"/>
-        <ellipse cx="11.5" cy="21" rx="2.5" ry="1.4" fill="#F4A3AE"/>
-        <ellipse cx="28.5" cy="21" rx="2.5" ry="1.4" fill="#F4A3AE"/>
-        <path d="M16 25.5C18 27.5 22 27.5 24 25.5" stroke="#3A1A1E" stroke-width="1.8" stroke-linecap="round"/>
-      </svg>
+    <span class="fp-mascot-avatar" aria-hidden="true" style="background:#fff4f4;border-color:#f5a3a7;">
+      <img src="mascot.png?v=20261204q" alt="小紅鯊" style="width:30px;height:30px;object-fit:contain;" />
     </span>
   `;
 }
@@ -697,7 +686,7 @@ function renderScreen7Advisor() {
   return `
     <div class="fp-advisor-shell">
       <header class="fp-advisor-topbar">
-        <div class="fp-advisor-brand">理專工作台 ・ First Pay 交接</div>
+        <div class="fp-advisor-brand">理專工作台 ・ Future Pal 交接</div>
         <div class="fp-advisor-user">林理專・公館分行</div>
       </header>
 

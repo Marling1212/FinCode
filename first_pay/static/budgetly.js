@@ -227,9 +227,9 @@ function renderSavings() {
     </div>
 
     <div class="bgly-insight-banner">
-      <div class="bgly-insight-icon">🌱</div>
+      <div class="bgly-insight-icon">🦈</div>
       <div style="font-size:0.78rem;color:#5c2810;">
-        <strong>小豆芽加速預測：</strong>每月多存 NT$ 1,500，「30 歲出國進修基金」可提前 3 個月達標！
+        <strong>小紅鯊加速預測：</strong>每月多存 NT$ 1,500，「30 歲出國進修基金」可提前 3 個月達標！
       </div>
     </div>
 
@@ -363,7 +363,7 @@ export function renderBudgetlyView() {
     <div class="bgly-shell">
       <header class="bgly-glow-header">
         <button type="button" class="bgly-circle-btn" id="bglyBankQuick" title="銀行同步與安全設定">⚙️</button>
-        <div class="bgly-brand"><span class="bgly-brand-dot"></span>first pay · Budgetly 體驗</div>
+        <div class="bgly-brand"><span class="bgly-brand-dot"></span>Future Pal · Budgetly 體驗</div>
         <button type="button" class="bgly-circle-btn" id="bglyNotifBtn" title="通知中心">
           🔔<span class="bgly-badge-dot">3</span>
         </button>

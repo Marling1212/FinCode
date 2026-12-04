@@ -52,7 +52,7 @@ export function renderWidget(widgetId, snapshot, actions) {
           </div>
           <div style="margin:6px 0 4px;">
             <div class="row-between" style="font-size:0.8rem;margin-bottom:5px;">
-              <span class="muted">今日花費 ／ 每日可用額度</span>
+              <span class="muted">今日花費 ／ 每日額度</span>
               <strong>${fmtMoney(todaySpent, currency)} / ${fmtMoney(dailyLimit, currency)}（${spentPct}%）</strong>
             </div>
             <div class="progress-track" style="height:10px;">
@@ -301,7 +301,9 @@ export function renderWidget(widgetId, snapshot, actions) {
         <section class="card" data-widget="agent_insight">
           <div class="card-header">
             <div class="mascot-header">
-              <img src="mascot.png?v=20261204b" alt="吉祥物" class="mascot-avatar" style="width:32px;height:32px;" />
+              <span class="fp-mascot-avatar" aria-hidden="true" style="width:32px;height:32px;background:#fff4f4;border-color:#f5a3a7;">
+                <img src="mascot.png?v=20261204q" alt="小紅鯊" style="width:26px;height:26px;object-fit:contain;" />
+              </span>
               <span class="card-title">吉祥物主動回饋</span>
             </div>
             ${hasPrev ? `<button class="btn btn-sm" id="btnRollbackDashboard">↺ 復原上一版配置</button>` : ""}

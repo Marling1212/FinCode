@@ -79,6 +79,15 @@ def _period_bounds(budget_period: str, today: date, next_income_date: date | Non
     return today, next_month - timedelta(days=1)
 
 
+def _category_window_start(budget_period: str, today: date, next_income_date: date | None) -> date:
+    """First day of the active budget period, used for per-category spend totals."""
+    if budget_period == "weekly":
+        return today - timedelta(days=today.weekday())
+    if budget_period == "payday" and next_income_date and next_income_date > today:
+        return next_income_date - timedelta(days=30)
+    return today.replace(day=1)
+
+
 def _check_daily_cashflow_sequence(
     start_balance: float,
     start_date: date,
@@ -231,7 +240,6 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
 
     # Core deterministic formula: B = A + I - E - G
     B = A + I - E - G
-    daily_available = round_currency(max(0.0, B) / remaining_days) if B > 0 else 0
 
     # Today's spent in non-travel mode (shared ledger filtered by today)
     today_str = today.isoformat()
@@ -242,6 +250,10 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
         and tx.get("mode") != "travel"
         and str(tx.get("timestamp", "")).startswith(today_str)
     )
+    # A is already reduced by today's logged expenses, so add them back before splitting
+    # the budget across days; otherwise today's spend is subtracted twice from today_remaining.
+    B_today_base = B + today_spent
+    daily_available = round_currency(B_today_base / remaining_days) if B_today_base > 0 else 0
     today_remaining = round_currency(daily_available - today_spent)
 
     # Recent 7-day average daily spend (excluding today if partial, or including all 7 days)
@@ -289,8 +301,14 @@ def compute_forecast(state: dict[str, Any], mode: str | None = None, today: date
 
     # Category spend breakdown for current period
     category_totals: dict[str, int] = {}
+    cat_start = _category_window_start(budget_period, today, next_income_date).isoformat()
+    cat_end = end_date.isoformat()
     for tx in transactions:
-        if tx.get("type") == "expense" and tx.get("mode") != "travel":
+        if (
+            tx.get("type") == "expense"
+            and tx.get("mode") != "travel"
+            and cat_start <= str(tx.get("timestamp", ""))[:10] <= cat_end
+        ):
             cat = tx.get("category") or "其他"
             category_totals[cat] = category_totals.get(cat, 0) + round_currency(float(tx.get("amount", 0)))
 
@@ -349,7 +367,6 @@ def _compute_travel_forecast(state: dict[str, Any], today: date) -> dict[str, An
         and str(tx.get("timestamp", ""))[:10] >= start_d.isoformat()  # only this trip's spending
     )
     remaining_budget = total_budget - travel_spent
-    daily_allowance = round_currency(max(0.0, remaining_budget) / max(1, remaining_days))
 
     today_str = today.isoformat()
     today_spent = sum(
@@ -359,6 +376,8 @@ def _compute_travel_forecast(state: dict[str, Any], today: date) -> dict[str, An
         and tx.get("mode") == "travel"
         and str(tx.get("timestamp", "")).startswith(today_str)
     )
+    # travel_spent already includes today's spend; add it back so today_remaining is not double-counted
+    daily_allowance = round_currency(max(0.0, remaining_budget + today_spent) / max(1, remaining_days))
 
     if remaining_budget < 0:
         weather, label, summary = ("rainy", "雨天｜旅費超支", "目前旅費已超過設定上限，建議調整後續行程花費。")

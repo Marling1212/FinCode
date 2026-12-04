@@ -226,7 +226,7 @@ input:focus, select:focus, textarea:focus {
 
 @media (min-width: 900px) {
   .app-shell:not(.mobile-preview) .layout-grid {
-    grid-template-columns: 1.55fr 1fr;
+    grid-template-columns: 1fr;
     align-items: start;
   }
 }
@@ -2720,13 +2720,14 @@ html.large-plain .chip { min-height: 44px; }
   color: #e4c7ca;
 }
 
-/* Little Shark Partner SVG Avatar */
+/* Sprout Mascot SVG Avatar */
+.fp-mascot-avatar,
 .fp-shark-avatar {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #ffffff;
-  border: 1.5px solid #f4a3ae;
+  background: #f1faf5;
+  border: 1.5px solid #9be8b8;
   display: grid;
   place-items: center;
   flex-shrink: 0;
