@@ -180,7 +180,7 @@ export function renderWidget(widgetId, snapshot, actions) {
       return `
         <section class="card" data-widget="goal_progress">
           <div class="card-header">
-            <span class="card-title">生活目標進度</span>
+            <span class="card-title">目前進度</span>
             <button class="btn btn-ghost btn-sm" id="btnAddGoal">+ 新增目標</button>
           </div>
           ${
@@ -193,7 +193,10 @@ export function renderWidget(widgetId, snapshot, actions) {
                     <div style="background:var(--surface-elevated);padding:10px;border-radius:10px;">
                       <div class="row-between">
                         <strong>${escapeHtml(g.goal_name)}</strong>
-                        <span class="badge">${g.progress_pct}%</span>
+                        <span style="display:flex;align-items:center;gap:6px;">
+                          <span class="badge">${g.progress_pct}%</span>
+                          <button type="button" class="btn btn-ghost btn-sm" data-delete-goal="${escapeHtml(g.id)}" title="刪除目標">×</button>
+                        </span>
                       </div>
                       <div class="progress-track" style="margin:8px 0;">
                         <div class="progress-fill" style="width:${g.progress_pct}%"></div>
@@ -202,8 +205,9 @@ export function renderWidget(widgetId, snapshot, actions) {
                         <span>已存 ${fmtMoney(g.current_amount)} / ${fmtMoney(g.target_amount)}</span>
                         <span>缺口 ${fmtMoney(g.remaining_gap)}（約 ${fmtMoney(g.monthly_required)}/月）</span>
                       </div>
-                      <div style="margin-top:8px;display:flex;gap:6px;">
-                        <button class="btn btn-sm" data-deposit-goal="${escapeHtml(g.id)}">+ 存入 NT$ 1,000</button>
+                      <div style="margin-top:8px;display:flex;gap:6px;align-items:center;">
+                        <input type="number" min="1" step="100" value="1000" placeholder="輸入金額" data-deposit-input="${escapeHtml(g.id)}" style="width:110px;padding:4px 8px;" />
+                        <button type="button" class="btn btn-sm btn-primary" data-deposit-goal="${escapeHtml(g.id)}">存入</button>
                       </div>
                     </div>`
                     )
@@ -217,18 +221,38 @@ export function renderWidget(widgetId, snapshot, actions) {
     case "travel_budget": {
       const travel = snapshot.budgets?.travel || {};
       const curr = travel.currency || "JPY";
+      const TWD_RATES = { JPY: 0.21, USD: 32.2, KRW: 0.0235, EUR: 34.8, THB: 0.92, TWD: 1 };
+      const rate = TWD_RATES[curr] ?? 1;
       const total = travel.budget_amount || 0;
       const spent = forecast.travel_spent || 0;
       const rem = total - spent;
+      const remTwd = Math.round(rem * rate);
+      const dailyForeign = forecast.daily_available_budget || 0;
+      const dailyTwd = Math.round(dailyForeign * rate);
       return `
         <section class="card" data-widget="travel_budget">
           <div class="card-header">
-            <span class="card-title">旅行預算 · ${escapeHtml(travel.destination || "旅行模式")}</span>
-            <button class="btn btn-ghost btn-sm" id="btnEditTravel">設定旅費</button>
+            <span class="card-title">旅行預算 · ${escapeHtml(travel.destination || "旅行")}</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="travelCurrencySelect" aria-label="選擇旅費幣別" style="width:auto;padding:4px 8px;font-size:0.8rem;">
+                ${[
+                  ["JPY", "JPY 日圓"],
+                  ["USD", "USD 美元"],
+                  ["KRW", "KRW 韓元"],
+                  ["EUR", "EUR 歐元"],
+                  ["THB", "THB 泰銖"],
+                  ["TWD", "TWD 台幣"],
+                ]
+                  .map(([code, label]) => `<option value="${code}" ${curr === code ? "selected" : ""}>${label}</option>`)
+                  .join("")}
+              </select>
+              <button class="btn btn-ghost btn-sm" id="btnEditTravel">設定旅費</button>
+            </div>
           </div>
           <div class="big-number" style="font-size:1.65rem;">${fmtMoney(rem, curr)}</div>
+          ${curr !== "TWD" ? `<div style="font-size:0.85rem;font-weight:700;color:var(--primary);margin-bottom:4px;">約合新台幣 NT$ ${remTwd.toLocaleString("zh-TW")}（匯率 ${rate}）</div>` : ""}
           <div class="muted">
-            剩餘 ${forecast.remaining_days ?? 0} 天 ｜ 每日可用額度 <strong>${fmtMoney(forecast.daily_available_budget || 0, curr)}</strong>
+            剩餘 ${forecast.remaining_days ?? 0} 天 ｜ 每日旅費額度 <strong>${fmtMoney(dailyForeign, curr)}</strong>${curr !== "TWD" ? `（約 NT$ ${dailyTwd.toLocaleString("zh-TW")}）` : ""}
           </div>
           <div class="muted" style="margin-top:6px;">
             期間：${escapeHtml(travel.start_date)} ～ ${escapeHtml(travel.end_date)} ｜ 已花 ${fmtMoney(spent, curr)} / ${fmtMoney(total, curr)}
@@ -277,7 +301,7 @@ export function renderWidget(widgetId, snapshot, actions) {
         <section class="card" data-widget="agent_insight">
           <div class="card-header">
             <div class="mascot-header">
-              <img src="/mascot.png" alt="吉祥物" class="mascot-avatar" style="width:32px;height:32px;" />
+              <img src="mascot.png?v=20261204b" alt="吉祥物" class="mascot-avatar" style="width:32px;height:32px;" />
               <span class="card-title">吉祥物主動回饋</span>
             </div>
             ${hasPrev ? `<button class="btn btn-sm" id="btnRollbackDashboard">↺ 復原上一版配置</button>` : ""}

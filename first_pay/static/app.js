@@ -2,12 +2,12 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204k";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204k";
-import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204k";
-import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204d";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204n";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204n";
+import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204n";
+import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204m";
 import { bindBudgetlyEvents, renderBudgetlyView } from "./budgetly.js?v=20261204e";
-import { isStaticHost, localApi } from "./local_engine.js?v=20261204k";
+import { isStaticHost, localApi } from "./local_engine.js?v=20261204n";
 
 let snapshot = null;
 let currentView = "dashboard";
@@ -169,8 +169,9 @@ function renderDashboardView() {
       <aside class="card chat-panel">
         <div class="card-header">
           <div class="mascot-header">
+            <img src="/mascot.png" alt="小豆芽吉祥物" class="mascot-avatar" style="width:36px;height:36px;border-radius:50%;object-fit:cover;" />
             <div>
-              <span class="card-title">First Pay 小鯊魚夥伴</span>
+              <span class="card-title">First Pay 小豆芽 AI 小幫手</span>
               <div class="card-sub">我陪你一起看你的錢 · 程式精準計算（解鎖度 ${aiUnlock.score}/${aiUnlock.total}）</div>
             </div>
           </div>
@@ -458,12 +459,37 @@ function bindViewEvents() {
     btn.addEventListener("click", async () => {
       const g = (snapshot.goals || []).find((item) => item.id === btn.dataset.depositGoal);
       if (!g) return;
-      const res = await api(`/goals/${g.id}`, "PATCH", { current_amount: g.current_amount + 1000 });
+      const inputEl = document.querySelector(`[data-deposit-input="${g.id}"]`);
+      const depositAmt = Math.max(1, Number(inputEl?.value || 1000));
+      const res = await api(`/goals/${g.id}`, "PATCH", { current_amount: g.current_amount + depositAmt });
       snapshot = res.snapshot;
       render();
-      showToast(`已為「${g.goal_name}」增加 NT$ 1,000 進度`);
+      showToast(`已為「${g.goal_name}」增加 ${fmtMoney(depositAmt)} 進度`);
     });
   });
+
+  document.querySelectorAll("[data-delete-goal]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.deleteGoal;
+      const res = await api(`/goals/${id}`, "DELETE");
+      snapshot = res.snapshot;
+      render();
+      showToast("已刪除該生活目標");
+    });
+  });
+
+  const travelCurrSel = document.getElementById("travelCurrencySelect");
+  if (travelCurrSel) {
+    travelCurrSel.addEventListener("change", async () => {
+      const nextCurr = travelCurrSel.value;
+      const res = await api("/budgets", "POST", {
+        travel: { ...(snapshot.budgets?.travel || {}), currency: nextCurr },
+      });
+      snapshot = res.snapshot;
+      render();
+      showToast(`已切換旅費幣別為 ${nextCurr}（已自動換算台幣）`);
+    });
+  }
 
   // Edit Travel
   const btnTravel = document.getElementById("btnEditTravel");
@@ -1367,5 +1393,18 @@ async function init() {
 
   render();
 }
+
+window.__fpApp = {
+  api,
+  getSnapshot: () => snapshot,
+  applySnapshot: (nextSnap) => {
+    if (nextSnap) {
+      snapshot = nextSnap;
+      render();
+    }
+  },
+  showToast,
+  fmtMoney,
+};
 
 init();
