@@ -778,38 +778,6 @@ export function renderJourneyView() {
 
   return `
     <div class="fp-journey-wrap">
-      <details class="nav-dropdown fp-screen-dropdown" aria-label="First Pay 8 畫面原型切換">
-        <summary class="nav-dropdown-trigger">
-          <span class="nav-dropdown-kicker">體驗步驟 ${active.num}/8</span>
-          <strong>${active.label}</strong>
-          <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
-        </summary>
-        <div class="nav-dropdown-panel fp-screen-panel">
-          <div class="fp-screen-group">
-            <span class="fp-group-tag">客戶端旅程</span>
-            ${SCREENS.filter((s) => s.group === "client")
-              .map(
-                (s) => `
-                <button type="button" class="fp-screen-pill ${active.id === s.id ? "active" : ""}" data-go="${s.id}">
-                  ${s.label}
-                </button>`
-              )
-              .join("")}
-          </div>
-          <div class="fp-screen-group">
-            <span class="fp-group-tag">銀行端與成交後</span>
-            ${SCREENS.filter((s) => s.group === "bank")
-              .map(
-                (s) => `
-                <button type="button" class="fp-screen-pill ${active.id === s.id ? "active" : ""}" data-go="${s.id}">
-                  ${s.label}
-                </button>`
-              )
-              .join("")}
-          </div>
-        </div>
-      </details>
-
       <div class="fp-stage ${isDesktopScreen ? "desktop" : "mobile"}">
         ${isDesktopScreen ? screenHtml : `<div class="fp-phone-frame">${screenHtml}</div>`}
       </div>
@@ -818,19 +786,8 @@ export function renderJourneyView() {
 }
 
 export function bindJourneyEvents(root, rerender, showToast) {
-  const screenDropdown = root.querySelector(".fp-screen-dropdown");
-  if (screenDropdown) {
-    const closeOnOutside = (e) => {
-      if (screenDropdown.open && !screenDropdown.contains(e.target)) {
-        screenDropdown.removeAttribute("open");
-      }
-    };
-    document.addEventListener("click", closeOnOutside, { once: false });
-  }
-
   root.querySelectorAll("[data-go]").forEach((el) => {
     el.addEventListener("click", () => {
-      screenDropdown?.removeAttribute("open");
       journeyState.screen = el.dataset.go;
       if (el.dataset.bnav) {
         journeyState.navTab = el.dataset.bnav;
