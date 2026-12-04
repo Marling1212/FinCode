@@ -151,7 +151,7 @@ function renderDashboardView() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
           </span>
           <span class="fp-daily-payday-text">
-            <strong>Demo：模擬「第一份薪水入帳」</strong>
+            <strong>模擬「第一份薪水入帳」</strong>
             <span>點這裡跳到 7 月 5 日</span>
           </span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E4C7CA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -1294,7 +1294,7 @@ async function init() {
     pendingExpenseDraft = null;
     currentView = "dashboard";
     render();
-    showToast("已重置為預設 7 天 Demo 狀態");
+    showToast("已重置為預設狀態");
   });
 
   // Mode Tabs (0-Token instant switch)
