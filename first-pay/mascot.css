@@ -1,0 +1,668 @@
+/* =========================================================
+   3D Glossy Red Shark Mascot ("First Pay 小紅鯊 AI 小幫手")
+   Unified single-button AI assistant + swimming animations
+   ========================================================= */
+.fp-floating-mascot {
+  position: fixed;
+  right: 18px;
+  bottom: 24px;
+  width: 264px;
+  height: 136px;
+  z-index: 55;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 20%, rgba(255, 248, 248, 0.96) 0%, rgba(254, 232, 234, 0.94) 68%, rgba(249, 214, 218, 0.94) 100%);
+  border: 1.5px solid #f4b8bc;
+  box-shadow: 0 12px 32px rgba(168, 24, 46, 0.18);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  transition: width 0.25s ease, height 0.25s ease, opacity 0.2s ease, transform 0.18s ease;
+}
+
+.fp-floating-mascot:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(168, 24, 46, 0.24);
+}
+
+.fp-floating-mascot.is-minimized {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+}
+
+.fp-floating-mascot.is-minimized .mascot-stage-hint {
+  display: none;
+}
+
+.fp-mascot-toggle {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #f2c2c6;
+  background: rgba(255, 255, 255, 0.92);
+  color: #a8182e;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.mascot-stage-hint {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  z-index: 5;
+  max-width: 204px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #f4cdd0;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #a8182e;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.mascot-shadow-mover {
+  position: absolute;
+  bottom: 8px;
+  transform: translateX(-50%);
+  transition: left 1.15s cubic-bezier(0.42, 0, 0.58, 1);
+  pointer-events: none;
+}
+
+.mascot-floor-shadow {
+  width: 62px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(168, 24, 46, 0.24) 0%, rgba(168, 24, 46, 0) 72%);
+  transition: transform 0.25s ease;
+}
+
+.mascot-mover {
+  position: absolute;
+  bottom: 10px;
+  width: 94px;
+  height: 98px;
+  transform: translateX(-50%);
+  transition: left 1.15s cubic-bezier(0.42, 0, 0.58, 1);
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.fp-floating-mascot.is-minimized .mascot-mover {
+  left: 50% !important;
+  bottom: 4px;
+  width: 62px;
+  height: 64px;
+}
+
+.fp-floating-mascot.is-minimized .mascot-shadow-mover {
+  left: 50% !important;
+  bottom: 4px;
+}
+
+.mascot-flip {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.3s ease;
+}
+
+.mascot-body-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 60%;
+  animation: sharkFloat 3s ease-in-out infinite;
+}
+
+.mascot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(120, 12, 24, 0.2));
+}
+
+.mascot-img-swim {
+  display: none;
+}
+
+.fp-floating-mascot.is-swimming .mascot-img-front {
+  display: none;
+}
+
+.fp-floating-mascot.is-swimming .mascot-img-swim {
+  display: block;
+}
+
+.mascot-fx-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Shark parts & animations */
+.shark-dorsal {
+  transform-origin: 60px 26px;
+}
+
+.shark-tail {
+  transform-origin: 24px 72px;
+  animation: sharkTailIdle 2.4s ease-in-out infinite;
+}
+
+.shark-fin-left {
+  transform-origin: 30px 72px;
+  animation: sharkFinLeftIdle 2.6s ease-in-out infinite;
+}
+
+.shark-fin-right {
+  transform-origin: 90px 72px;
+  animation: sharkFinRightIdle 2.6s ease-in-out infinite;
+}
+
+.shark-eye {
+  transform-origin: center 58px;
+  animation: sharkBlink 4.6s ease-in-out infinite;
+}
+
+.shark-pupil {
+  transition: transform 0.22s ease;
+}
+
+.shark-bubble {
+  opacity: 0.45;
+  animation: sharkBubbleRise 3.4s ease-in-out infinite;
+}
+
+.shark-bubble-2 {
+  animation-delay: 1.5s;
+}
+
+.shark-happy-eye,
+.shark-mouth-think,
+.shark-question,
+.shark-sparkles {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+/* Swimming Physics */
+.fp-floating-mascot.is-swimming .mascot-body-rig {
+  animation: sharkSwimGlide 0.55s ease-in-out infinite;
+}
+.fp-floating-mascot.is-swimming .shark-tail {
+  animation: sharkTailSwim 0.36s ease-in-out infinite;
+}
+.fp-floating-mascot.is-swimming .shark-fin-left {
+  animation: sharkFinLeftSwim 0.42s ease-in-out infinite;
+}
+.fp-floating-mascot.is-swimming .shark-fin-right {
+  animation: sharkFinRightSwim 0.42s ease-in-out infinite;
+}
+
+/* Thinking State */
+.fp-floating-mascot[data-state="thinking"] .mascot-body-rig {
+  animation: sharkThinkTilt 1.1s ease-in-out infinite;
+}
+.fp-floating-mascot[data-state="thinking"] .shark-pupil {
+  transform: translate(1.2px, -2px);
+}
+.fp-floating-mascot[data-state="thinking"] .shark-mouth-idle {
+  opacity: 0;
+}
+.fp-floating-mascot[data-state="thinking"] .shark-mouth-think,
+.fp-floating-mascot[data-state="thinking"] .shark-question {
+  opacity: 1;
+}
+
+/* Happy State */
+.fp-floating-mascot[data-state="happy"] .mascot-body-rig,
+.fp-floating-mascot[data-state="hop"] .mascot-body-rig {
+  animation: sharkHappyJump 0.65s ease-out 2;
+}
+.fp-floating-mascot[data-state="happy"] .mascot-floor-shadow,
+.fp-floating-mascot[data-state="hop"] .mascot-floor-shadow {
+  animation: sharkShadowJump 0.65s ease-out 2;
+}
+.fp-floating-mascot[data-state="happy"] .shark-eye {
+  opacity: 0;
+}
+.fp-floating-mascot[data-state="happy"] .shark-happy-eye,
+.fp-floating-mascot[data-state="happy"] .shark-sparkles {
+  opacity: 1;
+}
+.fp-floating-mascot[data-state="happy"] .shark-star {
+  animation: sharkStarPop 0.7s ease-in-out infinite alternate;
+}
+
+@media (max-width: 640px) {
+  .fp-floating-mascot {
+    width: 196px;
+    height: 114px;
+    right: 10px;
+    bottom: 14px;
+  }
+  .mascot-stage-hint {
+    max-width: 148px;
+    font-size: 0.65rem;
+  }
+}
+
+@keyframes sharkFloat {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-6px) rotate(1.5deg); }
+}
+@keyframes sharkSwimGlide {
+  0%, 100% { transform: translateY(-2px) rotate(3deg); }
+  50% { transform: translateY(-8px) rotate(-2deg); }
+}
+@keyframes sharkTailIdle {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes sharkTailSwim {
+  0%, 100% { transform: rotate(-20deg); }
+  50% { transform: rotate(22deg); }
+}
+@keyframes sharkFinLeftIdle {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes sharkFinRightIdle {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-10deg); }
+}
+@keyframes sharkFinLeftSwim {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(22deg); }
+}
+@keyframes sharkFinRightSwim {
+  0%, 100% { transform: rotate(16deg); }
+  50% { transform: rotate(-22deg); }
+}
+@keyframes sharkBlink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+@keyframes sharkBubbleRise {
+  0% { transform: translateY(4px) scale(0.75); opacity: 0; }
+  40% { opacity: 0.55; }
+  100% { transform: translateY(-18px) scale(1.1); opacity: 0; }
+}
+@keyframes sharkThinkTilt {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes sharkHappyJump {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(3px) scale(1.06, 0.93); }
+  55% { transform: translateY(-18px) scale(0.96, 1.05); }
+}
+@keyframes sharkShadowJump {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  55% { transform: scale(0.68); opacity: 0.5; }
+}
+@keyframes sharkStarPop {
+  0% { transform: scale(0.8); opacity: 0.7; }
+  100% { transform: scale(1.18); opacity: 1; }
+}
+
+/* =========================================================
+   Unified Mascot AI Assistant Dialog (All Features in 1 Button)
+   ========================================================= */
+.fp-mascot-dialog {
+  position: fixed;
+  right: 18px;
+  bottom: 170px;
+  width: 376px;
+  max-width: calc(100vw - 24px);
+  max-height: min(580px, calc(100vh - 190px));
+  z-index: 60;
+  background: #ffffff;
+  border: 1.5px solid #f4b8bc;
+  border-radius: 20px;
+  box-shadow: 0 18px 46px rgba(168, 24, 46, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: fpDialogPop 0.2s ease-out;
+}
+
+.fp-mascot-dialog.hidden {
+  display: none;
+}
+
+@keyframes fpDialogPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.fp-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  background: linear-gradient(135deg, #fff3f4 0%, #ffe3e6 100%);
+  border-bottom: 1px solid #f4cdd0;
+}
+
+.fp-dialog-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.fp-dialog-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #7d0d1a;
+}
+
+.fp-dialog-sub {
+  font-size: 0.72rem;
+  color: #a8182e;
+}
+
+.fp-dialog-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid #f2c2c6;
+  background: #ffffff;
+  color: #a8182e;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.fp-dialog-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 12px 0;
+  background: #fff9f9;
+  border-bottom: 1px solid #f5e2e4;
+}
+
+.fp-dialog-tab {
+  border: none;
+  background: transparent;
+  color: #7c565b;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 6px 4px 8px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fp-dialog-tab.active {
+  color: #a8182e;
+  border-bottom-color: #a8182e;
+}
+
+.fp-dialog-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.fp-dialog-pane.hidden {
+  display: none;
+}
+
+.fp-quick-entry-card {
+  background: #fff7f7;
+  border: 1px solid #f4d2d5;
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fp-quick-type-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fp-type-pills {
+  display: inline-flex;
+  background: #fce4e6;
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.fp-type-pill {
+  border: none;
+  background: transparent;
+  color: #7d2530;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.fp-type-pill.active {
+  background: #a8182e;
+  color: #ffffff;
+}
+
+.fp-quick-inputs {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 6px;
+}
+
+.fp-quick-inputs input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #ecc9cd;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  background: #ffffff;
+  color: #261417;
+}
+
+.fp-quick-inputs input:focus {
+  outline: none;
+  border-color: #a8182e;
+  box-shadow: 0 0 0 2px rgba(168, 24, 46, 0.14);
+}
+
+.fp-quick-cats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.fp-quick-cat-chip {
+  border: 1px solid #ecc9cd;
+  background: #ffffff;
+  color: #5c1e26;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.fp-quick-cat-chip.active {
+  background: #a8182e;
+  border-color: #a8182e;
+  color: #ffffff;
+}
+
+.fp-quick-save-btn {
+  margin-left: auto;
+  border: none;
+  background: #a8182e;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.fp-quick-save-btn:hover {
+  background: #8a1224;
+}
+
+.fp-quick-feedback {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #0e6b4e;
+}
+
+.fp-dialog-chat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 155px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.fp-dialog-msg {
+  font-size: 0.81rem;
+  line-height: 1.45;
+  padding: 7px 10px;
+  border-radius: 12px;
+  max-width: 90%;
+  word-break: break-word;
+}
+
+.fp-dialog-msg.assistant {
+  align-self: flex-start;
+  background: #f8f2f3;
+  color: #241417;
+  border-bottom-left-radius: 4px;
+}
+
+.fp-dialog-msg.user {
+  align-self: flex-end;
+  background: #a8182e;
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.fp-dialog-draft {
+  background: #fff9eb;
+  border: 1px solid #f2d58a;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 0.79rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fp-dialog-chat-form {
+  display: flex;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #f2e2e4;
+}
+
+.fp-dialog-chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #ecc9cd;
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+
+.fp-dialog-chat-form button {
+  border: none;
+  background: #a8182e;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fp-tip-card {
+  background: #fff8f8;
+  border: 1px solid #f4d6d9;
+  border-radius: 12px;
+  padding: 9px 11px;
+  font-size: 0.81rem;
+  line-height: 1.45;
+  color: #361b1f;
+}
+
+.fp-mascot-memory-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fp-mascot-memory-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff8f8;
+  border: 1px solid #f0cfd3;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  color: #4d1f25;
+}
+
+.fp-mascot-memory-chip button {
+  border: none;
+  background: transparent;
+  color: #a8182e;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+@media (max-width: 640px) {
+  .fp-mascot-dialog {
+    right: 10px;
+    bottom: 138px;
+    width: calc(100vw - 20px);
+  }
+}

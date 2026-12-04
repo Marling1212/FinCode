@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fincode_43｜臺大 × 華南金融科技黑客松互動原型</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", sans-serif;
+      background: #f3f6f7;
+      color: #0f292e;
+      padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, #083b3f, #0d6e6e);
+      color: #fff;
+      border-radius: 18px;
+      padding: 26px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 28px rgba(8, 59, 63, 0.18);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(45, 212, 191, 0.2);
+      border: 1px solid rgba(153, 246, 228, 0.45);
+      color: #ccfbf1;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.55rem; }
+    .hero p { margin: 0; color: #d5f4f1; line-height: 1.55; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #d7e2e4;
+      border-top: 6px solid #0d9488;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 6px 20px rgba(15, 41, 46, 0.06);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .card.b { border-top-color: #b45309; }
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #e4f3f2;
+      color: #0c5459;
+      margin-bottom: 8px;
+    }
+    .card.b .tag { background: #fef3c7; color: #92400e; }
+    h2 { margin: 0 0 8px; font-size: 1.25rem; }
+    .desc { margin: 0; color: #475569; line-height: 1.6; font-size: 0.96rem; }
+    .btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      background: #0c5459;
+      color: #fff;
+      font-weight: 800;
+      padding: 13px 18px;
+      border-radius: 12px;
+      font-size: 1rem;
+    }
+    .card.b .btn { background: #0f4c45; }
+    .btn:hover { opacity: 0.92; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="badge">臺大 × 華南金融科技黑客松 · Fincode_43</div>
+      <h1>互動原型入口</h1>
+      <p>純前端確定性引擎＋100% 合成模擬資料，手機／平板免設定即可一鍵體驗。</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <span class="tag">個人白話理財與防詐</span>
+          <h2>First Pay｜白話理財與事前護錢小幫手</h2>
+          <p class="desc">新鮮人／長輩雙模式動態變形介面、免記帳三鍋確定性試算、白話方案翻譯機、月度時事推進，以及錢出去前的綠／黃／紅三道防騙閘門與話術照妖鏡。</p>
+        </div>
+        <a class="btn" href="./first-pay/">進入 First Pay →</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

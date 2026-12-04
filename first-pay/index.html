@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Future Pal — Know today. Own tomorrow.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=20261204r" />
+  <link rel="stylesheet" href="mascot.css?v=20261204q" />
+  <link rel="stylesheet" href="budgetly.css?v=20261204g" />
+</head>
+
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <button id="brandLogoBtn" class="brand-mark" type="button" aria-label="Future Pal Logo" title="Future Pal">
+          <img class="brand-mark-img" src="mascot.png?v=20261204q" alt="" draggable="false" />
+        </button>
+        <span class="brand-logo">Future Pal</span>
+        <span class="brand-tagline">Know today. Own tomorrow.</span>
+      </div>
+      <div class="topbar-actions">
+        <div class="view-switcher" role="group" aria-label="視角切換">
+          <button id="btnViewCustomer" class="switch-btn active" type="button">個人端</button>
+          <button id="btnViewRm" class="switch-btn" type="button">理專端</button>
+        </div>
+        <details class="demo-menu">
+          <summary class="toggle-pill" aria-label="選單與設定">☰ 選單</summary>
+          <div class="demo-menu-panel">
+            <button class="menu-item nav-pill" data-view="reviews" type="button">📊 每日／週／月回顧</button>
+            <button class="menu-item nav-pill" data-view="garden" type="button">🌱 我的理財花園</button>
+            <button class="menu-item nav-pill" data-view="extras" type="button">🎓 知識樹・銀行入口・分享卡</button>
+            <button class="menu-item nav-pill" data-view="privacy" type="button">🛡️ 記憶與隱私設定</button>
+            <div class="menu-divider"></div>
+            <button id="btnLargePlain" class="menu-item" type="button" aria-pressed="false">🔤 大字白話模式：關</button>
+            <button id="btnMorningLoop" class="menu-item" type="button">☀️ 早晨預報</button>
+            <button id="btnEveningLoop" class="menu-item" type="button">🌙 晚間回顧</button>
+          </div>
+        </details>
+      </div>
+    </header>
+    <!-- Mode Selector -->
+    <div class="nav-dropdowns single">
+      <details class="nav-dropdown" id="modeDropdown">
+        <summary class="nav-dropdown-trigger" aria-label="切換模式">
+          <span class="nav-dropdown-kicker">模式</span>
+          <strong id="currentModeLabel">日常</strong>
+          <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+        </summary>
+        <nav class="nav-dropdown-panel mode-bar" aria-label="四大模式切換">
+          <button class="mode-tab active" data-mode="daily" type="button">
+            <strong>日常</strong>
+            <span>本月生活費與記帳</span>
+          </button>
+          <button class="mode-tab" data-mode="travel" type="button">
+            <strong>旅行</strong>
+            <span>旅費夠不夠用到最後</span>
+          </button>
+          <button class="mode-tab" data-mode="goal" type="button">
+            <strong>目標</strong>
+            <span>完成計畫需要多少</span>
+          </button>
+          <button class="mode-tab" data-mode="investment" type="button">
+            <strong>AI 投資</strong>
+            <span id="aiModeSub">持倉 · 預報 · 產業學習</span>
+          </button>
+        </nav>
+      </details>
+    </div>
+    <!-- Main Content Area -->
+    <main id="mainContent"></main>
+  </div>
+  <!-- Onboarding / Morning-Evening Loop Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div id="modalCard" class="modal-card"></div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+  <!-- Demo console (opened by long-pressing the logo) -->
+  <div id="demoConsoleBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="demoConsoleTitle">
+    <div id="demoConsole" class="modal-card demo-console">
+      <h3 id="demoConsoleTitle" style="margin:0 0 4px;">Demo 演示控制台</h3>
+      <p class="muted" style="margin:0 0 12px;font-size:0.84rem;">示範與測試專用功能（長按 Logo 開啟）</p>
+      <div class="demo-console-list">
+        <button class="menu-item nav-pill" data-view="budgetly" type="button">🧡 Budgetly 風格體驗</button>
+        <button id="btnJourney" class="menu-item" type="button">🎓 學生→薪轉→理專 8 畫面體驗</button>
+        <button id="btnStartOnboarding" class="menu-item" type="button">✨ 體驗 Onboarding</button>
+        <button id="btnViewportToggle" class="menu-item" type="button">📱 手機／大螢幕切換</button>
+        <button id="btnResetDemo" class="menu-item" type="button">↺ 重置資料</button>
+      </div>
+      <div style="text-align:right;margin-top:14px;"><button id="demoConsoleClose" class="btn" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="app.js?v=20261204r"></script>
+  <script type="module" src="mascot.js?v=20261204q"></script>
+</body>
+
+</html>
