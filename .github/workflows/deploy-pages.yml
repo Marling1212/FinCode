@@ -1,11 +1,11 @@
-name: Sync First Pay & Project B to gh-pages
+name: Sync First Pay to gh-pages
 
 on:
   push:
     branches: ["main"]
     paths:
       - "first_pay/static/**"
-      - "project_B_sme_copilot/static/**"
+
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -19,7 +19,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v4
 
-      - name: Build unified portal + Project A + Project B bundle
+      - name: Build portal + First Pay bundle
         run: |
           python3 - << 'PY'
           import os, shutil
@@ -31,7 +31,7 @@ jobs:
           dist.mkdir(parents=True)
 
           shutil.copytree("first_pay/static", dist / "first-pay")
-          shutil.copytree("project_B_sme_copilot/static", dist / "sme-copilot")
+
           (dist / ".nojekyll").write_text("", encoding="utf-8")
 
           portal_html = """<!DOCTYPE html>
@@ -39,7 +39,7 @@ jobs:
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <title>Fincode_43｜臺大 × 華南金融科技黑客松雙方案原型</title>
+            <title>Fincode_43｜臺大 × 華南金融科技黑客松互動原型</title>
             <style>
               * { box-sizing: border-box; }
               body {
@@ -121,25 +121,17 @@ jobs:
             <div class="wrap">
               <div class="hero">
                 <div class="badge">臺大 × 華南金融科技黑客松 · Fincode_43</div>
-                <h1>雙方案互動原型總入口</h1>
+                <h1>互動原型入口</h1>
                 <p>純前端確定性引擎＋100% 合成模擬資料，手機／平板免設定即可一鍵體驗。</p>
               </div>
               <div class="grid">
                 <div class="card">
                   <div>
-                    <span class="tag">方案 A · 個人白話理財與防詐</span>
+                    <span class="tag">個人白話理財與防詐</span>
                     <h2>First Pay｜白話理財與事前護錢小幫手</h2>
                     <p class="desc">新鮮人／長輩雙模式動態變形介面、免記帳三鍋確定性試算、白話方案翻譯機、月度時事推進，以及錢出去前的綠／黃／紅三道防騙閘門與話術照妖鏡。</p>
                   </div>
-                  <a class="btn" href="./first-pay/">進入方案 A（First Pay）→</a>
-                </div>
-                <div class="card b">
-                  <div>
-                    <span class="tag">方案 B · 中小企業金流與風控</span>
-                    <h2>華南企金管家｜付款把關與現金流副駕駛</h2>
-                    <p class="desc">供應商換帳 BEC 核驗與防呆留證、老闆／稽核雙視角、以及出口收款改期後 30 天發薪現金流重算與融資調度建議。</p>
-                  </div>
-                  <a class="btn" href="./sme-copilot/">進入方案 B（企金管家）→</a>
+                  <a class="btn" href="./first-pay/">進入 First Pay →</a>
                 </div>
               </div>
             </div>
@@ -148,19 +140,6 @@ jobs:
           """
           (dist / "index.html").write_text(portal_html, encoding="utf-8")
 
-          def inject_switcher(html_path: Path, other_href: str, other_label: str) -> None:
-              snippet = f"""
-          <div id="fincode-switcher" style="position:fixed;right:12px;bottom:12px;z-index:9999;display:flex;gap:6px;background:rgba(8,59,63,0.92);padding:6px 10px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,0.22);backdrop-filter:blur(6px);">
-            <a href="../" style="color:#e2f5f3;text-decoration:none;font-size:12px;font-weight:700;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.12);">🏠 總覽</a>
-            <a href="{other_href}" style="color:#083b3f;text-decoration:none;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:#5eead4;">⇄ {other_label}</a>
-          </div>
-          </body>"""
-              txt = html_path.read_text(encoding="utf-8")
-              if "fincode-switcher" not in txt:
-                  html_path.write_text(txt.replace("</body>", snippet), encoding="utf-8")
-
-          inject_switcher(dist / "first-pay" / "index.html", "../sme-copilot/", "切到方案 B")
-          inject_switcher(dist / "sme-copilot" / "index.html", "../first-pay/", "切到方案 A")
           PY
 
       - name: Push combined bundle to gh-pages
@@ -170,6 +149,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "deploy: portal (/), project_A (/first-pay/), project_B (/sme-copilot/)"
+          git commit -m "deploy: portal (/), first-pay (/first-pay/)"
           git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
           git push --force origin gh-pages

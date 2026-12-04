@@ -1,7 +1,7 @@
 /**
  * Secondary Views for First Pay V1.0:
  * - Reviews (F09 Daily / Weekly / Monthly + Weekly AI Adaptation trigger)
- * - Garden (F10 方案 A｜我的理財花園)
+ * - Garden (F10 我的理財花園)
  * - Extras (S01 金融知識樹, S06 模擬銀行服務入口, S04 財務成果分享卡)
  * - Privacy & Reminders (F08 早晚提醒設定, F12 AI 記憶查看/修改/刪除與資料來源控制)
  */
@@ -103,7 +103,7 @@ export function renderGardenView(snapshot) {
     <div class="widget-grid">
       <section class="card card-wide" style="text-align:center;">
         <div class="card-header">
-          <span class="card-title">🌱 我的理財花園（方案 A）</span>
+          <span class="card-title">🌱 我的理財花園</span>
           <span class="badge">不扣分・不枯萎・純陪伴回饋</span>
         </div>
         <div style="margin:12px auto;">${plantStageSvg(water)}</div>
