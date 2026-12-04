@@ -16,6 +16,14 @@ from urllib.parse import parse_qs, urlparse
 
 from bedrock_client import process_agent_chat, propose_dashboard_adaptation
 from finance_engine import compute_forecast, compute_goal_metrics, compute_reviews
+from market_adapter import (
+    DEMO_NEWS_POOL,
+    build_investment_brief,
+    compute_portfolio_summary,
+    generate_investment_discovery,
+    get_history,
+    get_quote,
+)
 from store import StateStore, WIDGET_CATALOG
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -53,17 +61,27 @@ def _ai_unlock_status(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def build_full_snapshot(store: StateStore, mode_override: str | None = None) -> dict[str, Any]:
-    """Return full hydrated application state + deterministic forecast + reviews."""
+    """Return full hydrated application state + deterministic forecast + reviews + portfolio."""
     state = store.read_state()
     mode = mode_override or state.get("active_mode", "daily")
+    if mode not in ("daily", "travel", "goal", "investment"):
+        mode = "daily"
     forecast = compute_forecast(state, mode=mode)
     reviews = compute_reviews(state)
     goals_computed = [compute_goal_metrics(g) for g in state.get("goals", [])]
+    portfolio_summary = compute_portfolio_summary(state.get("portfolio", {}))
+    investment_brief = build_investment_brief(state)
+    investment_discovery = generate_investment_discovery(state)
+    chart_sym = state.get("portfolio", {}).get("selected_chart_symbol", "2330")
     return {
         **state,
         "goals": goals_computed,
         "forecast": forecast,
         "reviews": reviews,
+        "portfolio_summary": portfolio_summary,
+        "market_history": get_history(chart_sym),
+        "investment_brief": investment_brief,
+        "investment_discovery": investment_discovery,
         "widget_catalog": WIDGET_CATALOG,
         "ai_unlock": _ai_unlock_status(state),
     }
@@ -160,6 +178,21 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             state = self.store.read_state()
             self._send_json(200, compute_reviews(state))
             return
+        if path == "/api/market/quote":
+            sym = qs.get("symbol", ["2330"])[0]
+            self._send_json(200, get_quote(sym))
+            return
+        if path == "/api/market/history":
+            sym = qs.get("symbol", ["2330"])[0]
+            self._send_json(200, get_history(sym))
+            return
+        if path == "/api/market/news":
+            self._send_json(200, {"is_demo": True, "items": DEMO_NEWS_POOL})
+            return
+        if path == "/api/portfolio":
+            state = self.store.read_state()
+            self._send_json(200, compute_portfolio_summary(state.get("portfolio", {})))
+            return
 
         # Serve frontend static files
         self._serve_static(path)
@@ -171,7 +204,7 @@ class FirstPayHandler(BaseHTTPRequestHandler):
 
         if path == "/mode":
             mode = body.get("mode", "daily")
-            if mode not in ("daily", "travel", "goal", "ai_custom"):
+            if mode not in ("daily", "travel", "goal", "investment"):
                 self._send_json(400, {"error": "Invalid mode"})
                 return
             state = self.store.read_state()
@@ -266,7 +299,7 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             self._send_json(200, {**result, "snapshot": build_full_snapshot(self.store)})
             return
 
-        if path == "/dashboard/propose":
+        if path in ("/dashboard/propose", "/api/dashboard/propose"):
             state = self.store.read_state()
             hint = str(body.get("hint") or "")
             proposal = propose_dashboard_adaptation(state, focus_hint=hint)
@@ -275,35 +308,42 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"proposal": proposal, "snapshot": build_full_snapshot(self.store)})
             return
 
-        if path == "/dashboard/apply":
+        if path in ("/dashboard/apply", "/api/dashboard/apply"):
             state = self.store.read_state()
             proposal = body.get("proposal") or state["dashboard"].get("pending_proposal")
             if not proposal:
                 self._send_json(400, {"error": "No proposal to apply"})
                 return
-            current_custom = copy.deepcopy(state["dashboard"]["mode_configs"].get("ai_custom"))
-            state["dashboard"]["previous_custom_config"] = current_custom
+            target_mode = proposal.get("active_mode") or proposal.get("mode") or state.get("active_mode", "daily")
+            if target_mode not in ("daily", "travel", "goal", "investment"):
+                target_mode = state.get("active_mode", "daily")
+            current_cfg = copy.deepcopy(state["dashboard"]["mode_configs"].get(target_mode, {}))
+            prev_map = state["dashboard"].setdefault("previous_mode_configs", {})
+            prev_map[target_mode] = current_cfg
+            reason = proposal.get("adaptation_reason") or proposal.get("reason") or "使用者確認套用"
             new_config = {
-                "mode": "ai_custom",
-                "widgets": proposal.get("widgets", current_custom.get("widgets", [])),
-                "categories": proposal.get("categories", current_custom.get("categories", [])),
-                "reason": proposal.get("reason", "使用者確認套用"),
+                "mode": target_mode,
+                "widgets": proposal.get("widgets", current_cfg.get("widgets", [])),
+                "categories": proposal.get("categories", current_cfg.get("categories", [])),
+                "reason": reason,
                 "trial_days": int(proposal.get("trial_days", 3)),
             }
-            state["dashboard"]["mode_configs"]["ai_custom"] = new_config
+            state["dashboard"]["mode_configs"][target_mode] = new_config
             state["dashboard"]["pending_proposal"] = None
             state["dashboard"]["active_trial"] = {
+                "mode": target_mode,
                 "started_at": self.store.now_iso(),
                 "trial_days": new_config["trial_days"],
-                "reason": new_config["reason"],
+                "reason": reason,
             }
             if new_config.get("categories"):
                 state["profile"]["category_preferences"] = list(new_config["categories"])
-            state["active_mode"] = "ai_custom"
+            state["active_mode"] = target_mode
             state["agent_memory"]["adaptation_history"].append(
                 {
                     "action": "apply",
-                    "reason": new_config["reason"],
+                    "mode": target_mode,
+                    "reason": reason,
                     "widgets": new_config["widgets"],
                     "timestamp": self.store.now_iso(),
                 }
@@ -312,26 +352,109 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"applied": new_config, "snapshot": build_full_snapshot(self.store)})
             return
 
-        if path == "/dashboard/rollback":
+        if path in ("/dashboard/rollback", "/api/dashboard/rollback"):
             state = self.store.read_state()
-            prev = state["dashboard"].get("previous_custom_config")
+            target_mode = body.get("mode") or state.get("active_mode", "daily")
+            prev_map = state["dashboard"].get("previous_mode_configs", {})
+            prev = prev_map.pop(target_mode, None)
             if not prev:
-                # Reject pending proposal if no previous config exists
                 state["dashboard"]["pending_proposal"] = None
                 self.store.write_state(state)
                 self._send_json(200, {"rolled_back": False, "snapshot": build_full_snapshot(self.store)})
                 return
-            state["dashboard"]["mode_configs"]["ai_custom"] = prev
-            state["dashboard"]["previous_custom_config"] = None
+            state["dashboard"]["mode_configs"][target_mode] = prev
             state["dashboard"]["pending_proposal"] = None
             state["dashboard"]["active_trial"] = None
             if prev.get("categories"):
                 state["profile"]["category_preferences"] = list(prev["categories"])
             state["agent_memory"]["adaptation_history"].append(
-                {"action": "rollback", "timestamp": self.store.now_iso()}
+                {"action": "rollback", "mode": target_mode, "timestamp": self.store.now_iso()}
             )
             self.store.write_state(state)
-            self._send_json(200, {"rolled_back": True, "snapshot": build_full_snapshot(self.store)})
+            self._send_json(200, {"rolled_back": True, "mode": target_mode, "snapshot": build_full_snapshot(self.store)})
+            return
+
+        if path == "/api/portfolio/holdings":
+            symbol = str(body.get("symbol") or "").strip().upper()
+            qty = float(body.get("quantity", 0) or 0)
+            avg_cost = float(body.get("average_cost", 0) or 0)
+            if not symbol or qty <= 0 or avg_cost < 0:
+                self._send_json(400, {"error": "symbol and positive quantity are required"})
+                return
+            quote = get_quote(symbol)
+            state = self.store.read_state()
+            holding = {
+                "id": self.store.new_id("holding"),
+                "symbol": symbol,
+                "market": str(body.get("market") or quote["market"]),
+                "company_name": str(body.get("company_name") or quote["company_name"]),
+                "quantity": qty,
+                "average_cost": avg_cost,
+                "currency": str(body.get("currency") or quote["currency"]),
+            }
+            state.setdefault("portfolio", {}).setdefault("holdings", []).append(holding)
+            state["portfolio"]["selected_chart_symbol"] = symbol
+            self.store.write_state(state)
+            self._send_json(201, {"holding": holding, "snapshot": build_full_snapshot(self.store)})
+            return
+
+        if path == "/api/portfolio/watchlist":
+            state = self.store.read_state()
+            pf = state.setdefault("portfolio", {})
+            if "selected_chart_symbol" in body:
+                pf["selected_chart_symbol"] = str(body["selected_chart_symbol"]).strip().upper()
+            if "follow_industry" in body:
+                ind = str(body["follow_industry"]).strip()
+                if ind and ind not in pf.setdefault("followed_industries", []):
+                    pf["followed_industries"].append(ind)
+                if ind in pf.get("dismissed_industries", []):
+                    pf["dismissed_industries"].remove(ind)
+            if "dismiss_industry" in body:
+                ind = str(body["dismiss_industry"]).strip()
+                if ind and ind not in pf.setdefault("dismissed_industries", []):
+                    pf["dismissed_industries"].append(ind)
+            if "symbol" in body:
+                sym = str(body["symbol"]).strip().upper()
+                wl = pf.setdefault("watchlist", [])
+                if body.get("action") == "remove":
+                    pf["watchlist"] = [s for s in wl if s != sym]
+                elif sym and sym not in wl:
+                    wl.append(sym)
+            self.store.write_state(state)
+            self._send_json(200, {"snapshot": build_full_snapshot(self.store)})
+            return
+
+        if path == "/api/agent/investment-brief":
+            state = self.store.read_state()
+            self._send_json(200, build_investment_brief(state))
+            return
+
+        if path == "/api/agent/investment-discovery":
+            state = self.store.read_state()
+            self._send_json(200, generate_investment_discovery(state))
+            return
+
+        if path == "/api/learning/records":
+            topic_title = str(body.get("topic_title") or body.get("topic") or "").strip()
+            if not topic_title:
+                self._send_json(400, {"error": "topic_title is required"})
+                return
+            state = self.store.read_state()
+            rec = {
+                "topic_id": str(body.get("topic_id") or self.store.new_id("topic")),
+                "topic_title": topic_title,
+                "category": str(body.get("category") or "產業分析"),
+                "duration_minutes": int(body.get("duration_minutes", 5) or 5),
+                "completed": bool(body.get("completed", True)),
+                "understanding_status": str(body.get("understanding_status") or "understood"),
+                "completed_at": self.store.now_iso(),
+            }
+            state.setdefault("learning_records", []).insert(0, rec)
+            state.setdefault("knowledge_logs", []).insert(
+                0, {"id": rec["topic_id"], "topic": topic_title, "understanding": "high", "completed_at": rec["completed_at"]}
+            )
+            self.store.write_state(state)
+            self._send_json(201, {"record": rec, "snapshot": build_full_snapshot(self.store)})
             return
 
         if path == "/rewards/claim":
@@ -479,6 +602,21 @@ class FirstPayHandler(BaseHTTPRequestHandler):
             self._send_json(200, build_full_snapshot(self.store))
             return
 
+        if path.startswith("/api/portfolio/holdings/"):
+            holding_id = path.split("/", 4)[4]
+            state = self.store.read_state()
+            for h in state.get("portfolio", {}).get("holdings", []):
+                if h["id"] == holding_id:
+                    if "quantity" in body:
+                        h["quantity"] = float(body["quantity"])
+                    if "average_cost" in body:
+                        h["average_cost"] = float(body["average_cost"])
+                    self.store.write_state(state)
+                    self._send_json(200, {"holding": h, "snapshot": build_full_snapshot(self.store)})
+                    return
+            self._send_json(404, {"error": "Holding not found"})
+            return
+
         self._send_json(404, {"error": f"Unknown PATCH endpoint: {path}"})
 
     def do_DELETE(self) -> None:
@@ -513,6 +651,19 @@ class FirstPayHandler(BaseHTTPRequestHandler):
                 return
             self.store.write_state(state)
             self._send_json(200, {"deleted": goal_id, "snapshot": build_full_snapshot(self.store)})
+            return
+
+        if path.startswith("/api/portfolio/holdings/"):
+            holding_id = path.split("/", 4)[4]
+            state = self.store.read_state()
+            holdings = state.get("portfolio", {}).get("holdings", [])
+            before = len(holdings)
+            state.setdefault("portfolio", {})["holdings"] = [h for h in holdings if h["id"] != holding_id]
+            if len(state["portfolio"]["holdings"]) == before:
+                self._send_json(404, {"error": "Holding not found"})
+                return
+            self.store.write_state(state)
+            self._send_json(200, {"deleted": holding_id, "snapshot": build_full_snapshot(self.store)})
             return
 
         self._send_json(404, {"error": f"Unknown DELETE endpoint: {path}"})

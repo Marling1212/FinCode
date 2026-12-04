@@ -243,26 +243,70 @@
           "其他"
         ]
       },
-      "ai_custom": {
-        "mode": "ai_custom",
+      "investment": {
+        "mode": "investment",
         "widgets": [
-          "daily_budget",
-          "expense_categories",
-          "goal_progress",
+          "portfolio_summary",
+          "investment_brief",
+          "industry_discovery",
+          "holdings_list",
+          "watchlist",
+          "market_price_chart",
+          "learning_progress",
           "agent_insight"
         ],
         "categories": [
           "吃的",
           "穿的",
           "其他"
-        ],
-        "reason": "依據你的日常偏好與目標所組合的起始專屬配置",
-        "trial_days": 3
+        ]
       }
     },
     "pending_proposal": null,
-    "previous_custom_config": null,
+    "previous_mode_configs": {},
     "active_trial": null
+  },
+  "portfolio": {
+    "holdings": [
+      {
+        "id": "holding_001",
+        "symbol": "0050",
+        "market": "TW",
+        "company_name": "元大台灣50 ETF",
+        "quantity": 100,
+        "average_cost": 180,
+        "currency": "TWD"
+      },
+      {
+        "id": "holding_002",
+        "symbol": "2330",
+        "market": "TW",
+        "company_name": "台積電",
+        "quantity": 10,
+        "average_cost": 900,
+        "currency": "TWD"
+      },
+      {
+        "id": "holding_003",
+        "symbol": "AAPL",
+        "market": "US",
+        "company_name": "Apple Inc.",
+        "quantity": 2,
+        "average_cost": 215,
+        "currency": "USD"
+      }
+    ],
+    "watchlist": [
+      "NKE",
+      "VOO",
+      "9910"
+    ],
+    "selected_chart_symbol": "2330",
+    "followed_industries": [
+      "Sportswear",
+      "Semiconductors"
+    ],
+    "dismissed_industries": []
   },
   "rewards": {
     "scheme": "garden",
@@ -278,6 +322,17 @@
       "seed_day_3"
     ]
   },
+  "learning_records": [
+    {
+      "topic_id": "know_1",
+      "topic_title": "什麼是「可用預算」與「必要支出隔離」？",
+      "category": "預算與儲蓄",
+      "duration_minutes": 5,
+      "completed": true,
+      "understanding_status": "understood",
+      "completed_at": "2026-12-02T21:15:00"
+    }
+  ],
   "knowledge_logs": [
     {
       "id": "know_1",

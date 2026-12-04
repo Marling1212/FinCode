@@ -143,6 +143,7 @@ function renderDashboardView() {
         <div class="chip-row" style="margin:0;">
           <button type="button" class="chip" data-quick-chat="我想在三個月後買一支15,000元的網球拍，目前已經存了3,000元。">🎾 網球拍目標</button>
           <button type="button" class="chip" data-quick-chat="我最近在準備比賽，想把飲食跟運動的預算分開看。">🏃 比賽儀表板調整</button>
+          <button type="button" class="chip" data-quick-chat="比賽結束了，我想準備畢業後的薪資與生活規劃。">🎓 畢業階段轉換</button>
           <button type="button" class="chip" data-quick-chat="午餐 120 元">🍱 午餐120元</button>
         </div>
       </aside>
@@ -159,7 +160,7 @@ function render() {
   });
   const aiSub = document.getElementById("aiModeSub");
   if (aiSub) {
-    aiSub.textContent = snapshot.ai_unlock?.unlocked ? "已解鎖 · 動態配置" : `資料累積 ${snapshot.ai_unlock?.score || 0}/4`;
+    aiSub.textContent = "持倉 · 預報 · 產業學習";
   }
 
   // Update Section Nav
@@ -476,12 +477,140 @@ function bindViewEvents() {
   const btnRollback = document.getElementById("btnRollbackDashboard");
   if (btnRollback) {
     btnRollback.addEventListener("click", async () => {
-      const res = await api("/dashboard/rollback", "POST", {});
+      const res = await api("/api/dashboard/rollback", "POST", { mode: snapshot.active_mode });
       snapshot = res.snapshot;
       render();
       showToast("已復原至上一版儀表板配置");
     });
   }
+
+  // AI Investment Mode: Holdings, Watchlist, Chart, Brief, Discovery
+  const btnAddHolding = document.getElementById("btnAddHolding");
+  if (btnAddHolding) {
+    btnAddHolding.addEventListener("click", () => {
+      openModal(`
+        <h3>新增持有標的（台股 / 美股）</h3>
+        <form id="holdingForm" class="stack">
+          <input id="hSymbol" placeholder="股票代號（如 0050、2330、AAPL、NKE）" required />
+          <input id="hQty" type="number" step="0.01" min="0.01" placeholder="持有股數" required />
+          <input id="hCost" type="number" step="0.01" min="0" placeholder="平均成本" required />
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">新增持倉</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("holdingForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await api("/api/portfolio/holdings", "POST", {
+          symbol: document.getElementById("hSymbol").value.trim(),
+          quantity: Number(document.getElementById("hQty").value),
+          average_cost: Number(document.getElementById("hCost").value),
+        });
+        snapshot = res.snapshot;
+        closeModal();
+        render();
+        showToast("已新增持倉並重算投資組合");
+      };
+    });
+  }
+
+  document.querySelectorAll("[data-delete-holding]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const res = await api(`/api/portfolio/holdings/${btn.dataset.deleteHolding}`, "DELETE");
+      snapshot = res.snapshot;
+      render();
+      showToast("已移除該筆持倉");
+    });
+  });
+
+  document.querySelectorAll("[data-chart-symbol]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const res = await api("/api/portfolio/watchlist", "POST", { selected_chart_symbol: btn.dataset.chartSymbol });
+      snapshot = res.snapshot;
+      render();
+    });
+  });
+
+  const btnAddWatch = document.getElementById("btnAddWatchlist");
+  if (btnAddWatch) {
+    btnAddWatch.addEventListener("click", () => {
+      openModal(`
+        <h3>加入關注標的 Watchlist</h3>
+        <form id="watchForm" class="stack">
+          <input id="wSymbol" placeholder="輸入代號（如 VOO、NKE、9910、2330）" required />
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn" id="closeModalBtn">取消</button>
+            <button type="submit" class="btn btn-primary">加入關注</button>
+          </div>
+        </form>
+      `);
+      document.getElementById("closeModalBtn").onclick = closeModal;
+      document.getElementById("watchForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await api("/api/portfolio/watchlist", "POST", { symbol: document.getElementById("wSymbol").value.trim() });
+        snapshot = res.snapshot;
+        closeModal();
+        render();
+        showToast("已加入關注清單");
+      };
+    });
+  }
+
+  document.querySelectorAll("[data-remove-watch]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const res = await api("/api/portfolio/watchlist", "POST", { symbol: btn.dataset.removeWatch, action: "remove" });
+      snapshot = res.snapshot;
+      render();
+      showToast("已從關注清單移除");
+    });
+  });
+
+  document.querySelectorAll("[data-follow-ind]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const res = await api("/api/portfolio/watchlist", "POST", { follow_industry: btn.dataset.followInd });
+      snapshot = res.snapshot;
+      render();
+      showToast(`已追蹤「${btn.dataset.followInd}」產業資訊`);
+    });
+  });
+
+  document.querySelectorAll("[data-dismiss-ind]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const res = await api("/api/portfolio/watchlist", "POST", { dismiss_industry: btn.dataset.dismissInd });
+      snapshot = res.snapshot;
+      render();
+      showToast("已隱藏類似產業主題");
+    });
+  });
+
+  document.querySelectorAll("[data-ask-ai]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const res = await api("/agent/chat", "POST", { message: btn.dataset.askAi });
+      snapshot = res.snapshot;
+      render();
+      const box = document.getElementById("chatMessages");
+      if (box) box.scrollTop = box.scrollHeight;
+    });
+  });
+
+  document.querySelectorAll("[data-learn-topic]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await api("/api/learning/records", "POST", {
+        topic_id: btn.dataset.learnTopic,
+        topic_title: btn.dataset.learnTitle,
+        category: btn.dataset.learnCat,
+        duration_minutes: Number(btn.dataset.learnMins || 5),
+        completed: true,
+        understanding_status: "understood",
+      });
+      await api("/rewards/claim", "POST", { event_id: `learn_${btn.dataset.learnTopic}` });
+      snapshot = await api("/state");
+      render();
+      showToast(`已完成「${btn.dataset.learnTitle}」學習並獲得花園成長回饋！`);
+    });
+  });
 
   // Weekly Adaptation Trigger from Reviews View
   const btnWeekly = document.getElementById("btnTriggerWeeklyAdapt");

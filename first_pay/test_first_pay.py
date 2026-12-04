@@ -116,22 +116,45 @@ class RestApiIntegrationTests(unittest.TestCase):
         del_res = self._req(f"/transactions/{tx_id}", "DELETE")
         self.assertEqual(del_res["snapshot"]["profile"]["available_balance"], bal_before)
 
-        # 3. Propose, Apply, and Rollback dashboard
-        prop = self._req("/dashboard/propose", "POST", {"hint": "準備比賽想分開飲食和運動"})
+        # 3. Global Adaptation: Propose, Apply, and Rollback dashboard
+        prop = self._req("/api/dashboard/propose", "POST", {"hint": "準備比賽想分開飲食和運動"})
         self.assertIn("proposal", prop)
-        applied = self._req("/dashboard/apply", "POST", {})
-        self.assertEqual(applied["snapshot"]["active_mode"], "ai_custom")
-        rolled = self._req("/dashboard/rollback", "POST", {})
+        applied = self._req("/api/dashboard/apply", "POST", {})
+        self.assertEqual(applied["snapshot"]["active_mode"], "daily")
+        rolled = self._req("/api/dashboard/rollback", "POST", {"mode": "daily"})
         self.assertTrue(rolled["rolled_back"])
 
-        # 4. Duplicate reward claim prevention
+        # 4. Market Data & Portfolio (separate TWD & USD totals, Demo Data flagged)
+        quote = self._req("/api/market/quote?symbol=2330")
+        self.assertTrue(quote["is_demo"])
+        self.assertEqual(quote["currency"], "TWD")
+
+        pf = self._req("/api/portfolio")
+        self.assertIn("TWD", pf["totals_by_currency"])
+        self.assertIn("USD", pf["totals_by_currency"])
+        self.assertTrue(pf["is_demo"])
+
+        add_h = self._req("/api/portfolio/holdings", "POST", {"symbol": "NKE", "quantity": 5, "average_cost": 75})
+        h_id = add_h["holding"]["id"]
+        del_h = self._req(f"/api/portfolio/holdings/{h_id}", "DELETE")
+        self.assertEqual(del_h["deleted"], h_id)
+
+        # 5. Investment Brief, Discovery & Learning Records
+        brief = self._req("/api/agent/investment-brief", "POST", {})
+        self.assertLessEqual(len(brief["items"]), 3)
+        disc = self._req("/api/agent/investment-discovery", "POST", {})
+        self.assertLessEqual(len(disc["topics"]), 3)
+        learn = self._req("/api/learning/records", "POST", {"topic_title": "運動用品產業如何獲利？", "category": "產業分析", "duration_minutes": 5})
+        self.assertTrue(learn["record"]["completed"])
+
+        # 6. Duplicate reward claim prevention
         r1 = self._req("/rewards/claim", "POST", {"event_id": "evt_unique_1"})
         self.assertTrue(r1["claimed"])
         r2 = self._req("/rewards/claim", "POST", {"event_id": "evt_unique_1"})
         self.assertFalse(r2["claimed"])
         self.assertTrue(r2["duplicate"])
 
-        # 5. Reviews endpoint
+        # 7. Reviews endpoint
         rev = self._req("/reviews")
         self.assertIn("daily", rev)
         self.assertIn("weekly", rev)

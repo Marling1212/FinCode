@@ -23,6 +23,13 @@ WIDGET_CATALOG = {
     "piggy_bank": {"title": "金庫卡", "description": "累積預留的預算"},
     "daily_summary": {"title": "每日回顧卡", "description": "當日收入、支出"},
     "agent_insight": {"title": "AI 回饋卡", "description": "提醒、解釋及行動選項"},
+    "portfolio_summary": {"title": "投資組合總覽", "description": "分幣別持倉總值與未實現損益"},
+    "holdings_list": {"title": "持有標的清單", "description": "台股與美股持倉明細"},
+    "watchlist": {"title": "關注標的清單", "description": "追蹤中的台股與美股"},
+    "market_price_chart": {"title": "市場價格趨勢", "description": "近期價格走勢圖（Demo 行情）"},
+    "investment_brief": {"title": "今日 AI 投資預報", "description": "最多 3 則市場與持倉重點"},
+    "industry_discovery": {"title": "從生活認識投資", "description": "依生活興趣生成產業學習主題"},
+    "learning_progress": {"title": "金融知識學習進度", "description": "累積學習時間與六大主題紀錄"},
 }
 
 DEFAULT_MODE_CONFIGS = {
@@ -41,12 +48,19 @@ DEFAULT_MODE_CONFIGS = {
         "widgets": ["goal_progress", "piggy_bank", "cashflow_forecast", "daily_budget", "agent_insight"],
         "categories": ["吃的", "穿的", "其他"],
     },
-    "ai_custom": {
-        "mode": "ai_custom",
-        "widgets": ["daily_budget", "expense_categories", "goal_progress", "agent_insight"],
+    "investment": {
+        "mode": "investment",
+        "widgets": [
+            "portfolio_summary",
+            "investment_brief",
+            "industry_discovery",
+            "holdings_list",
+            "watchlist",
+            "market_price_chart",
+            "learning_progress",
+            "agent_insight",
+        ],
         "categories": ["吃的", "穿的", "其他"],
-        "reason": "依據你的日常偏好與目標所組合的起始專屬配置",
-        "trial_days": 3,
     },
 }
 
@@ -236,8 +250,43 @@ def build_seed_state(today: date | None = None) -> dict[str, Any]:
         "dashboard": {
             "mode_configs": copy.deepcopy(DEFAULT_MODE_CONFIGS),
             "pending_proposal": None,
-            "previous_custom_config": None,
+            "previous_mode_configs": {},
             "active_trial": None,
+        },
+        "portfolio": {
+            "holdings": [
+                {
+                    "id": "holding_001",
+                    "symbol": "0050",
+                    "market": "TW",
+                    "company_name": "元大台灣50 ETF",
+                    "quantity": 100,
+                    "average_cost": 180,
+                    "currency": "TWD",
+                },
+                {
+                    "id": "holding_002",
+                    "symbol": "2330",
+                    "market": "TW",
+                    "company_name": "台積電",
+                    "quantity": 10,
+                    "average_cost": 900,
+                    "currency": "TWD",
+                },
+                {
+                    "id": "holding_003",
+                    "symbol": "AAPL",
+                    "market": "US",
+                    "company_name": "Apple Inc.",
+                    "quantity": 2,
+                    "average_cost": 215,
+                    "currency": "USD",
+                },
+            ],
+            "watchlist": ["NKE", "VOO", "9910"],
+            "selected_chart_symbol": "2330",
+            "followed_industries": ["Sportswear", "Semiconductors"],
+            "dismissed_industries": [],
         },
         "rewards": {
             "scheme": "garden",
@@ -247,6 +296,17 @@ def build_seed_state(today: date | None = None) -> dict[str, Any]:
             "unlocked_plants": ["薄荷小盆栽"],
             "claimed_event_ids": ["seed_day_1", "seed_day_2", "seed_day_3"],
         },
+        "learning_records": [
+            {
+                "topic_id": "know_1",
+                "topic_title": "什麼是「可用預算」與「必要支出隔離」？",
+                "category": "預算與儲蓄",
+                "duration_minutes": 5,
+                "completed": True,
+                "understanding_status": "understood",
+                "completed_at": _ts(2, "21:15:00"),
+            }
+        ],
         "knowledge_logs": [
             {
                 "id": "know_1",

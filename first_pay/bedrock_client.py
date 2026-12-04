@@ -173,14 +173,51 @@ def _fallback_chat_nlu(message: str, state: dict[str, Any]) -> dict[str, Any]:
             "provider": "deterministic_fallback",
         }
 
-    # 2. Dashboard adaptation / category preference intent
-    if any(k in msg for k in ("比賽", "運動", "飲食", "分開", "首頁", "儀表板", "分類", "調整", "訓練")):
+    # 2. Dashboard adaptation / category preference intent (Global across all 4 modes)
+    if any(k in msg for k in ("比賽", "運動", "飲食", "分開", "首頁", "儀表板", "分類", "調整", "訓練", "畢業", "投資", "學理財")):
+        if any(k in msg for k in ("投資", "股票", "ETF", "學理財", "產業")):
+            proposal = {
+                "active_mode": "investment",
+                "widgets": ["portfolio_summary", "investment_brief", "industry_discovery", "learning_progress", "agent_insight"],
+                "categories": state.get("profile", {}).get("category_preferences", ["吃的", "穿的", "其他"]),
+                "adaptation_reason": "使用者開始探索投資與產業知識，已為你組合投資追蹤與學習卡片",
+                "reason": "使用者開始探索投資與產業知識，已為你組合投資追蹤與學習卡片",
+                "trial_days": 3,
+                "requires_confirmation": True,
+            }
+            return {
+                "intent": "dashboard_proposal",
+                "reply": "好的！我幫你把 AI 投資模式整理成最適合入門的組合（投資預報、產業探索與學習進度），確認後即可試用 3 天，隨時都能復原。",
+                "proposal": proposal,
+                "memory_patch": {"key": "學習與投資偏好", "value": proposal["adaptation_reason"]},
+                "provider": "deterministic_fallback",
+            }
+        if "畢業" in msg or "薪資" in msg:
+            proposal = {
+                "active_mode": state.get("active_mode", "daily"),
+                "widgets": ["daily_budget", "income_schedule", "goal_progress", "cashflow_forecast", "agent_insight"],
+                "categories": ["房租與生活", "飲食", "儲蓄規劃", "其他"],
+                "adaptation_reason": "偵測到準備畢業與生活階段轉換，將儀表板調整為薪資與未來規劃重心",
+                "reason": "偵測到準備畢業與生活階段轉換，將儀表板調整為薪資與未來規劃重心",
+                "trial_days": 3,
+                "requires_confirmation": True,
+            }
+            return {
+                "intent": "dashboard_proposal",
+                "reply": "恭喜即將邁入新階段！我幫你把原本的訓練預算收斂，換上入帳排程與未來生活目標卡片，確認後先試用 3 天看看。",
+                "proposal": proposal,
+                "memory_patch": {"key": "人生階段轉換", "value": "準備畢業與後續生活薪資規劃"},
+                "provider": "deterministic_fallback",
+            }
+
         new_cats = ["飲食與營養", "運動與訓練", "其他生活"] if ("運動" in msg or "比賽" in msg or "訓練" in msg) else ["吃的", "生活必需", "其他"]
         reason = "使用者目前以準備比賽為生活重心，希望將飲食與運動預算分開檢視" if ("比賽" in msg or "運動" in msg) else "依近期對話調整首頁分類與重點卡片"
+        target_mode = state.get("active_mode", "daily")
         proposal = {
-            "mode": "ai_custom",
+            "active_mode": target_mode,
             "widgets": ["daily_budget", "expense_categories", "goal_progress", "agent_insight"],
             "categories": new_cats,
+            "adaptation_reason": reason,
             "reason": reason,
             "trial_days": 3,
             "requires_confirmation": True,
@@ -249,7 +286,13 @@ def process_agent_chat(message: str, state: dict[str, Any]) -> dict[str, Any]:
         if parsed["intent"] == "dashboard_proposal" and isinstance(parsed.get("proposal"), dict):
             widgets = [w for w in parsed["proposal"].get("widgets", []) if w in VALID_WIDGET_IDS]
             parsed["proposal"]["widgets"] = widgets or ["daily_budget", "expense_categories", "goal_progress", "agent_insight"]
-            parsed["proposal"]["mode"] = "ai_custom"
+            mode = parsed["proposal"].get("active_mode") or parsed["proposal"].get("mode") or state.get("active_mode", "daily")
+            if mode not in ("daily", "travel", "goal", "investment"):
+                mode = state.get("active_mode", "daily")
+            parsed["proposal"]["active_mode"] = mode
+            reason = parsed["proposal"].get("adaptation_reason") or parsed["proposal"].get("reason") or "依近期對話調整儀表板"
+            parsed["proposal"]["adaptation_reason"] = reason
+            parsed["proposal"]["reason"] = reason
             parsed["proposal"]["requires_confirmation"] = True
             parsed["proposal"].setdefault("trial_days", 3)
         parsed["provider"] = "aws_bedrock"
@@ -276,17 +319,31 @@ def propose_dashboard_adaptation(state: dict[str, Any], focus_hint: str = "") ->
     top_cat = max(cat_counts.items(), key=lambda kv: kv[1])[0] if cat_counts else "吃的"
     has_goals = len([g for g in state.get("goals", []) if g.get("status", "active") == "active"]) > 0
 
+    active_mode = state.get("active_mode", "daily")
+    if active_mode == "investment":
+        return {
+            "active_mode": "investment",
+            "widgets": ["portfolio_summary", "investment_brief", "industry_discovery", "learning_progress", "agent_insight"],
+            "categories": state.get("profile", {}).get("category_preferences", ["吃的", "穿的", "其他"]),
+            "adaptation_reason": "依你目前的投資持倉與生活興趣，聚焦市場預報、產業探索與學習進度",
+            "reason": "依你目前的投資持倉與生活興趣，聚焦市場預報、產業探索與學習進度",
+            "trial_days": 3,
+            "requires_confirmation": True,
+        }
+
     widgets = ["daily_budget", "expense_categories"]
     if has_goals:
         widgets.append("goal_progress")
     widgets.append("cashflow_forecast")
     widgets.append("agent_insight")
 
+    reason = f"近期「{top_cat}」紀錄頻率最高，且你有進行中的生活目標，建議把焦點集中在這幾張卡片"
     return {
-        "mode": "ai_custom",
+        "active_mode": active_mode,
         "widgets": widgets,
         "categories": ["飲食與營養", "運動與訓練", "其他生活"] if top_cat in ("吃的", "飲食與營養") else state.get("profile", {}).get("category_preferences", ["吃的", "穿的", "其他"]),
-        "reason": f"近期「{top_cat}」紀錄頻率最高，且你有進行中的生活目標，建議把焦點集中在這幾張卡片",
+        "adaptation_reason": reason,
+        "reason": reason,
         "trial_days": 3,
         "requires_confirmation": True,
     }

@@ -263,7 +263,7 @@ export function renderWidget(widgetId, snapshot, actions) {
     case "agent_insight": {
       const tips = forecast.proactive_tips || [];
       const activeTrial = snapshot.dashboard?.active_trial;
-      const hasPrev = Boolean(snapshot.dashboard?.previous_custom_config);
+      const hasPrev = Boolean(snapshot.dashboard?.previous_mode_configs?.[snapshot.active_mode]);
       return `
         <section class="card" data-widget="agent_insight">
           <div class="card-header">
@@ -274,7 +274,7 @@ export function renderWidget(widgetId, snapshot, actions) {
             ${hasPrev ? `<button class="btn btn-sm" id="btnRollbackDashboard">↺ 復原上一版配置</button>` : ""}
           </div>
           ${
-            activeTrial
+            activeTrial && activeTrial.mode === snapshot.active_mode
               ? `<div class="muted" style="margin-bottom:8px;color:var(--primary);font-weight:600;">試用中（${activeTrial.trial_days} 天）：${escapeHtml(activeTrial.reason)}</div>`
               : ""
           }
@@ -284,6 +284,234 @@ export function renderWidget(widgetId, snapshot, actions) {
               .map(
                 (t) =>
                   `<div style="background:var(--surface-elevated);padding:9px 11px;border-radius:10px;font-size:0.85rem;">${escapeHtml(t.message)}</div>`
+              )
+              .join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    case "portfolio_summary": {
+      const pf = snapshot.portfolio_summary || {};
+      const totals = pf.totals_by_currency || {};
+      const entries = Object.entries(totals);
+      return `
+        <section class="card card-wide" data-widget="portfolio_summary">
+          <div class="card-header">
+            <span class="card-title">我的投資組合總覽</span>
+            <span class="badge">模擬行情 · Demo Data（分幣別計算）</span>
+          </div>
+          ${
+            entries.length === 0
+              ? `<div class="muted">目前尚未新增持有標的，可於下方新增台股或美股持倉。</div>`
+              : `<div class="widget-grid">
+                  ${entries
+                    .map(([cur, val]) => {
+                      const pnlSign = val.unrealized_pnl >= 0 ? "+" : "";
+                      const pnlColor = val.unrealized_pnl >= 0 ? "var(--primary)" : "var(--danger)";
+                      return `
+                        <div style="background:var(--surface-elevated);padding:12px;border-radius:12px;">
+                          <div class="muted">${escapeHtml(cur)} 持倉總值</div>
+                          <div class="big-number" style="font-size:1.6rem;margin:4px 0;">${fmtMoney(val.market_value, cur)}</div>
+                          <div style="font-size:0.84rem;color:${pnlColor};font-weight:600;">
+                            未實現損益 ${pnlSign}${fmtMoney(val.unrealized_pnl, cur)}（${pnlSign}${val.pnl_pct}%）
+                          </div>
+                        </div>`;
+                    })
+                    .join("")}
+                </div>`
+          }
+          <div class="muted" style="margin-top:8px;">${escapeHtml(pf.disclaimer || "僅供資訊參考，非即時行情或個別投資推薦。")}</div>
+        </section>
+      `;
+    }
+
+    case "holdings_list": {
+      const holdings = snapshot.portfolio_summary?.holdings || [];
+      return `
+        <section class="card" data-widget="holdings_list">
+          <div class="card-header">
+            <span class="card-title">持有標的（台股 / 美股）</span>
+            <button class="btn btn-ghost btn-sm" id="btnAddHolding">+ 新增持倉</button>
+          </div>
+          <div class="stack">
+            ${
+              holdings.length === 0
+                ? `<div class="muted">尚無持倉</div>`
+                : holdings
+                    .map((h) => {
+                      const sign = h.unrealized_pnl >= 0 ? "+" : "";
+                      return `
+                        <div class="tx-item">
+                          <div>
+                            <strong>${escapeHtml(h.symbol)} ${escapeHtml(h.company_name)}</strong>
+                            <div class="muted">${h.quantity} 股 · 均價 ${fmtMoney(h.average_cost, h.currency)} · 現價 ${fmtMoney(h.latest_price, h.currency)}</div>
+                          </div>
+                          <div style="text-align:right;">
+                            <div style="font-weight:600;color:${h.unrealized_pnl >= 0 ? "var(--primary)" : "var(--danger)"};">
+                              ${sign}${h.unrealized_pnl_pct}%
+                            </div>
+                            <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px;">
+                              <button class="btn btn-sm" data-chart-symbol="${escapeHtml(h.symbol)}">走勢</button>
+                              <button class="btn btn-ghost btn-sm" data-delete-holding="${escapeHtml(h.id)}">×</button>
+                            </div>
+                          </div>
+                        </div>`;
+                    })
+                    .join("")
+            }
+          </div>
+        </section>
+      `;
+    }
+
+    case "watchlist": {
+      const wl = snapshot.portfolio_summary?.watchlist || [];
+      return `
+        <section class="card" data-widget="watchlist">
+          <div class="card-header">
+            <span class="card-title">關注標的 Watchlist</span>
+            <button class="btn btn-ghost btn-sm" id="btnAddWatchlist">+ 加入關注</button>
+          </div>
+          <div class="stack">
+            ${wl
+              .map(
+                (w) => `
+                <div class="tx-item">
+                  <span><strong>${escapeHtml(w.symbol)}</strong> ${escapeHtml(w.company_name)}</span>
+                  <span>
+                    <span style="margin-right:8px;">${fmtMoney(w.latest_price, w.currency)} (${w.change_pct >= 0 ? "+" : ""}${w.change_pct}%)</span>
+                    <button class="btn btn-sm" data-chart-symbol="${escapeHtml(w.symbol)}">看圖</button>
+                    <button class="btn btn-ghost btn-sm" data-remove-watch="${escapeHtml(w.symbol)}">×</button>
+                  </span>
+                </div>`
+              )
+              .join("")}
+          </div>
+        </section>
+      `;
+    }
+
+    case "market_price_chart": {
+      const hist = snapshot.market_history || { symbol: "2330", prices: [100, 101, 102], labels: ["D-2", "D-1", "今日"], currency: "TWD" };
+      const prices = hist.prices || [];
+      const minP = Math.min(...prices);
+      const maxP = Math.max(...prices);
+      const span = Math.max(1, maxP - minP);
+      const w = 280;
+      const h = 80;
+      const pts = prices
+        .map((p, i) => {
+          const x = prices.length > 1 ? (i / (prices.length - 1)) * (w - 16) + 8 : w / 2;
+          const y = h - 10 - ((p - minP) / span) * (h - 20);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(" ");
+      return `
+        <section class="card" data-widget="market_price_chart">
+          <div class="card-header">
+            <span class="card-title">價格趨勢 · ${escapeHtml(hist.symbol)}</span>
+            <span class="badge">Demo 行情</span>
+          </div>
+          <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:88px;background:var(--surface-elevated);border-radius:10px;">
+            <polyline fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+          </svg>
+          <div class="row-between muted" style="margin-top:6px;">
+            <span>低點 ${fmtMoney(minP, hist.currency)}</span>
+            <span>最新 ${fmtMoney(prices[prices.length - 1] || 0, hist.currency)}</span>
+          </div>
+        </section>
+      `;
+    }
+
+    case "investment_brief": {
+      const brief = snapshot.investment_brief || {};
+      const items = brief.items || [];
+      return `
+        <section class="card card-wide" data-widget="investment_brief">
+          <div class="card-header">
+            <span class="card-title">今日 AI 投資預報（最多 3 則）</span>
+            <span class="badge">資訊整理 · 非股價預測</span>
+          </div>
+          <div class="stack">
+            ${items
+              .map(
+                (it) => `
+                <div style="background:var(--surface-elevated);padding:12px;border-radius:12px;">
+                  <div class="row-between">
+                    <strong>${escapeHtml(it.title)}</strong>
+                    <span class="badge">${escapeHtml(it.industry)}</span>
+                  </div>
+                  <div class="muted" style="margin:6px 0;color:var(--text);">${escapeHtml(it.summary)}</div>
+                  <div class="muted"><strong>為何相關：</strong>${escapeHtml(it.relevance_reason)}</div>
+                  <div class="muted"><strong>可能影響：</strong>${escapeHtml(it.possible_impact)} ｜ <strong>不確定性：</strong>${escapeHtml(it.uncertainty)}</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                    <button class="btn btn-sm" data-ask-ai="請用簡單白話幫我解釋「${escapeHtml(it.title)}」要注意哪些風險？">詢問 AI</button>
+                    <button class="btn btn-sm" data-follow-ind="${escapeHtml(it.industry)}">追蹤此產業</button>
+                    <button class="btn btn-ghost btn-sm" data-dismiss-ind="${escapeHtml(it.industry)}">不再顯示類似主題</button>
+                  </div>
+                </div>`
+              )
+              .join("")}
+          </div>
+          <div class="muted" style="margin-top:8px;">${escapeHtml(brief.disclaimer || "")}</div>
+        </section>
+      `;
+    }
+
+    case "industry_discovery": {
+      const disc = snapshot.investment_discovery || {};
+      const topics = disc.topics || [];
+      return `
+        <section class="card card-wide" data-widget="industry_discovery">
+          <div class="card-header">
+            <span class="card-title">從你的生活認識投資（Learning by Living）</span>
+            <span class="badge">金融學習探索</span>
+          </div>
+          <div class="widget-grid">
+            ${topics
+              .map(
+                (t) => `
+                <div style="background:var(--surface-elevated);padding:12px;border-radius:12px;">
+                  <div class="row-between">
+                    <strong>${escapeHtml(t.title)}</strong>
+                    <span class="muted">約 ${t.estimated_minutes} 分鐘</span>
+                  </div>
+                  <div class="muted" style="margin:4px 0 8px;">${escapeHtml(t.reason)}</div>
+                  <div class="muted" style="margin-bottom:8px;">學習重點：${escapeHtml((t.learning_objectives || []).join(" · "))}</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn btn-sm btn-primary" data-learn-topic="${escapeHtml(t.topic_id)}" data-learn-title="${escapeHtml(t.title)}" data-learn-cat="${escapeHtml(t.category)}" data-learn-mins="${t.estimated_minutes}">完成探索並記錄</button>
+                    <button class="btn btn-sm" data-ask-ai="我想學習「${escapeHtml(t.title)}」，請用白話跟我介紹這個產業的獲利模式與風險">與 AI 對話學習</button>
+                  </div>
+                </div>`
+              )
+              .join("")}
+          </div>
+          <div class="muted" style="margin-top:8px;">${escapeHtml(disc.compliance_note || "")}</div>
+        </section>
+      `;
+    }
+
+    case "learning_progress": {
+      const records = snapshot.learning_records || [];
+      const totalMins = records.reduce((acc, r) => acc + Number(r.duration_minutes || 0), 0);
+      const cats = ["基礎金錢管理", "預算與儲蓄", "股票與 ETF", "投資風險", "產業分析", "企業財務報表"];
+      const doneCats = new Set(records.map((r) => r.category));
+      return `
+        <section class="card" data-widget="learning_progress">
+          <div class="card-header">
+            <span class="card-title">金融知識學習記憶</span>
+            <span class="badge">已累積 ${totalMins} 分鐘</span>
+          </div>
+          <div class="chip-row">
+            ${cats.map((c) => `<span class="chip ${doneCats.has(c) ? "selected" : ""}">${doneCats.has(c) ? "✓ " : ""}${escapeHtml(c)}</span>`).join("")}
+          </div>
+          <div class="stack" style="margin-top:8px;">
+            ${records
+              .slice(0, 3)
+              .map(
+                (r) =>
+                  `<div class="tx-item"><span>📘 ${escapeHtml(r.topic_title)}</span><span class="muted">${r.duration_minutes} 分鐘</span></div>`
               )
               .join("")}
           </div>
