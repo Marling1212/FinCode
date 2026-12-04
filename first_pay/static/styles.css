@@ -2591,9 +2591,9 @@ html.large-plain .chip { min-height: 44px; }
 
 .fp-card,
 .card {
-  border-radius: 18px;
-  border: 1px solid #f2e0db;
-  box-shadow: none;
+  border-radius: 20px;
+  border: 1px solid #f4dcd7;
+  box-shadow: 0 8px 24px rgba(168, 24, 46, 0.06);
 }
 
 .fp-mint-card {
@@ -2761,6 +2761,217 @@ html.large-plain .chip { min-height: 44px; }
   background: var(--mint);
   color: var(--primary);
   font-weight: 700;
+}
+
+/* =========================================================
+   Future Pal Visual Upgrade: Pop-out Shark, Corner Peek & Charts
+   ========================================================= */
+.fp-popout-card {
+  position: relative;
+  overflow: visible;
+  margin-top: 22px;
+}
+
+.fp-popout-shark-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -28px;
+  margin-bottom: 6px;
+  position: relative;
+  z-index: 10;
+}
+
+.fp-popout-shark-btn {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  animation: fpSharkBreathe 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 8px 14px rgba(168, 24, 46, 0.22));
+}
+
+.fp-popout-shark-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.fp-popout-shark-btn.is-bouncing {
+  animation: fpSharkPopBounce 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.fp-popout-quote {
+  background: #fff8f6;
+  border: 1px solid #f4cdd0;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #7d1522;
+  box-shadow: 0 4px 12px rgba(168, 24, 46, 0.08);
+  line-height: 1.35;
+}
+
+@keyframes fpSharkBreathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes fpSharkPopBounce {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-12px) scale(1.08); }
+  65% { transform: translateY(2px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* Corner Peek Mini Shark in Categories & Goals Cards */
+.fp-card-with-peek {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+}
+
+.fp-corner-peek {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 6px;
+}
+
+.fp-corner-peek-bubble {
+  background: #fff6f3;
+  border: 1px solid #f4d2cc;
+  border-radius: 14px 14px 4px 14px;
+  padding: 6px 11px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #6b232b;
+  max-width: 240px;
+  line-height: 1.35;
+}
+
+.fp-corner-peek-avatar {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 6px rgba(168, 24, 46, 0.16));
+}
+
+/* Forecast Smooth Area Line Chart */
+.fp-area-chart-wrap {
+  margin-top: 12px;
+  padding: 10px 10px 6px;
+  background: linear-gradient(180deg, #fff9f7 0%, #fff3f0 100%);
+  border: 1px solid #f4dcd7;
+  border-radius: 14px;
+}
+
+.fp-area-chart-svg {
+  width: 100%;
+  height: 82px;
+  display: block;
+  overflow: visible;
+}
+
+.fp-area-chart-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Expense Categories 4-Color Donut Chart */
+.fp-donut-layout {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.fp-donut-wrap {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  flex-shrink: 0;
+}
+
+.fp-donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fp-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.fp-donut-kicker {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.fp-donut-center strong {
+  font-size: 0.76rem;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.fp-donut-bars {
+  flex: 1;
+  min-width: 0;
+}
+
+.fp-cat-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .fp-donut-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fp-donut-wrap {
+    margin: 0 auto;
+  }
+  .fp-popout-shark-btn {
+    width: 58px;
+    height: 58px;
+  }
+  .fp-popout-quote {
+    font-size: 0.74rem;
+    padding: 5px 10px;
+  }
+}
+
+.app-shell.mobile-preview .fp-donut-layout {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.app-shell.mobile-preview .fp-donut-wrap {
+  margin: 0 auto;
 }
 
 .nav-dropdowns.single {

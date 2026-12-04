@@ -27,6 +27,121 @@ function weatherIconSvg(weather) {
   return `<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="25" cy="14" r="6" fill="#f2c96d"/><path d="M10 26h19a5.5 5.5 0 0 0 .8-10.9A7.5 7.5 0 0 0 15 13a6.5 6.5 0 0 0-5 13z" fill="#9bb1c2"/></svg>`;
 }
 
+const DONUT_COLORS = ["#F47C7C", "#F7B277", "#6EC6CA", "#B39DDB"];
+
+function renderForecastAreaChartSvg(forecast) {
+  const f = forecast.formula || {};
+  const avail = Number(f.A_available_balance ?? 12000);
+  const income = Number(f.I_confirmed_income ?? 0);
+  const ess = Number(f.E_unpaid_essentials ?? 0);
+  const free = Number(f.B_free_budget ?? Math.max(0, avail + income - ess));
+  const todaySpent = Number(forecast.today_spent ?? 0);
+
+  // Build 7 smooth trend points linked to current forecast values
+  const mid1 = Math.max(0, avail - todaySpent * 1.4);
+  const mid2 = Math.max(0, avail * 0.88 + income * 0.25);
+  const mid3 = Math.max(0, avail * 0.78 + income * 0.55 - ess * 0.35);
+  const mid4 = Math.max(0, avail * 0.72 + income * 0.85 - ess * 0.65);
+  const mid5 = Math.max(0, (mid4 + free) * 0.52);
+  const pts = [avail, mid1, mid2, mid3, mid4, mid5, Math.max(0, free)];
+
+  const maxV = Math.max(1, ...pts) * 1.12;
+  const minV = Math.min(0, ...pts);
+  const span = Math.max(1, maxV - minV);
+  const W = 320;
+  const H = 92;
+  const padX = 8;
+  const padY = 10;
+
+  const coords = pts.map((v, idx) => {
+    const x = padX + (idx / (pts.length - 1)) * (W - padX * 2);
+    const y = H - padY - ((v - minV) / span) * (H - padY * 2);
+    return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+  });
+
+  // Smooth cubic bezier path
+  let lineD = `M ${coords[0][0]} ${coords[0][1]}`;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const [x0, y0] = coords[i];
+    const [x1, y1] = coords[i + 1];
+    const cx = Number(((x0 + x1) / 2).toFixed(1));
+    lineD += ` C ${cx} ${y0}, ${cx} ${y1}, ${x1} ${y1}`;
+  }
+  const areaD = `${lineD} L ${coords[coords.length - 1][0]} ${H} L ${coords[0][0]} ${H} Z`;
+  const last = coords[coords.length - 1];
+
+  return `
+    <div class="fp-area-chart-wrap" aria-label="預算趨勢漸層曲線圖">
+      <svg class="fp-area-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="fpAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#A8182E" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#FDE9E7" stop-opacity="0.06" />
+          </linearGradient>
+        </defs>
+        <path d="${areaD}" fill="url(#fpAreaGrad)" />
+        <path d="${lineD}" fill="none" stroke="#A8182E" stroke-width="2.6" stroke-linecap="round" />
+        <circle cx="${coords[0][0]}" cy="${coords[0][1]}" r="3.4" fill="#ffffff" stroke="#A8182E" stroke-width="2" />
+        <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="#A8182E" stroke="#ffffff" stroke-width="1.8" />
+      </svg>
+      <div class="fp-area-chart-labels">
+        <span>目前 ${fmtMoney(avail, forecast.currency)}</span>
+        <span>預估結餘 ${fmtMoney(free, forecast.currency)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderCategoryDonutSvg(categories, totals) {
+  const items = categories.slice(0, 4).map((cat, idx) => ({
+    cat,
+    val: Math.max(0, Number(totals[cat] || 0)),
+    color: DONUT_COLORS[idx % DONUT_COLORS.length],
+  }));
+  const total = items.reduce((s, it) => s + it.val, 0);
+  const r = 36;
+  const circ = 2 * Math.PI * r;
+  let offset = 0;
+
+  const segments = total > 0
+    ? items
+        .map((it) => {
+          const len = (it.val / total) * circ;
+          const seg = `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${it.color}" stroke-width="13" stroke-dasharray="${len.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" stroke-linecap="butt" />`;
+          offset += len;
+          return seg;
+        })
+        .join("")
+    : `<circle cx="50" cy="50" r="${r}" fill="none" stroke="#F4DCD7" stroke-width="13" />`;
+
+  return {
+    items,
+    total,
+    svg: `
+      <div class="fp-donut-wrap">
+        <svg class="fp-donut-svg" viewBox="0 0 100 100" aria-label="食衣住行消費甜甜圈圖">
+          <g transform="rotate(-90 50 50)">
+            ${segments}
+          </g>
+        </svg>
+        <div class="fp-donut-center">
+          <span class="fp-donut-kicker">總花費</span>
+          <strong>${fmtMoney(total)}</strong>
+        </div>
+      </div>
+    `,
+  };
+}
+
+function renderCornerPeekShark(message) {
+  return `
+    <div class="fp-corner-peek" aria-hidden="true">
+      <div class="fp-corner-peek-bubble">${escapeHtml(message)}</div>
+      <img class="fp-corner-peek-avatar" src="mascot.png?v=20261204r" alt="小紅鯊" />
+    </div>
+  `;
+}
+
 export function renderWidget(widgetId, snapshot, actions) {
   const forecast = snapshot.forecast || {};
   const profile = snapshot.profile || {};
@@ -50,8 +165,18 @@ export function renderWidget(widgetId, snapshot, actions) {
         ...new Set([...Object.keys(noteCounts).sort((a, b) => noteCounts[b] - noteCounts[a]), "午餐", "飲料", "捷運"]),
       ].slice(0, 5);
       const selectedCat = actions.getSelectedCategory(categories[0]);
+      const popoutQuote =
+        dailyLimit > 0 && todaySpent > dailyLimit
+          ? "今天花費超過額度囉，我們一起調整節奏！"
+          : "這週節奏很棒，點我可以換句話說喔 ✨";
       return `
-        <section class="card card-wide" data-widget="daily_budget">
+        <section class="card card-wide fp-popout-card" data-widget="daily_budget">
+          <div class="fp-popout-shark-wrap">
+            <button type="button" class="fp-popout-shark-btn" id="fpPopoutSharkBtn" title="點我互動一下！">
+              <img src="mascot.png?v=20261204r" alt="Future Pal 小紅鯊" />
+            </button>
+            <div class="fp-popout-quote" id="fpPopoutQuote">${escapeHtml(popoutQuote)}</div>
+          </div>
           <div class="card-header">
             <span class="card-title">極簡記帳 · 今日花費</span>
           </div>
@@ -123,6 +248,7 @@ export function renderWidget(widgetId, snapshot, actions) {
               <div class="muted">${escapeHtml(forecast.weather_summary || "")}</div>
             </div>
           </div>
+          ${renderForecastAreaChartSvg(forecast)}
           <div class="stack" style="margin-top:12px;font-size:0.82rem;">
             <div class="row-between"><span class="muted">目前可用資金 (A)</span><span>${fmtMoney(f.A_available_balance)}</span></div>
             <div class="row-between"><span class="muted">預計入帳 (I)</span><span>+${fmtMoney(f.I_confirmed_income)}</span></div>
@@ -145,29 +271,44 @@ export function renderWidget(widgetId, snapshot, actions) {
     case "expense_categories": {
       const totals = forecast.category_totals || {};
       const maxVal = Math.max(1, ...Object.values(totals));
+      const donut = renderCategoryDonutSvg(categories, totals);
+      const todaySpent = Number(forecast.today_spent ?? 0);
+      const dailyLimit = Number(forecast.daily_available_budget ?? 0);
+      const isTight = forecast.weather === "rainy" || (dailyLimit > 0 && todaySpent >= dailyLimit * 0.85);
+      const catHint = isTight
+        ? "這週餐飲稍微多了一點，我幫你留意著！"
+        : "這週節奏很棒，繼續保持！";
       return `
-        <section class="card" data-widget="expense_categories">
+        <section class="card fp-card-with-peek" data-widget="expense_categories">
           <div class="card-header">
             <span class="card-title">消費分類</span>
             <button class="btn btn-ghost btn-sm" id="btnAddCategory">+ 自訂分類</button>
           </div>
-          <div class="stack">
-            ${categories
-              .map((cat) => {
-                const spent = totals[cat] || 0;
-                const pct = Math.min(100, Math.round((spent / maxVal) * 100));
-                return `
-                  <div>
-                    <div class="row-between" style="font-size:0.84rem;margin-bottom:4px;">
-                      <span>${escapeHtml(cat)}</span>
-                      <span>${fmtMoney(spent)}</span>
+          <div class="fp-donut-layout">
+            ${donut.svg}
+            <div class="stack fp-donut-bars">
+              ${categories
+                .map((cat, idx) => {
+                  const spent = totals[cat] || 0;
+                  const pct = Math.min(100, Math.round((spent / maxVal) * 100));
+                  const barColor = DONUT_COLORS[idx % DONUT_COLORS.length];
+                  return `
+                    <div>
+                      <div class="row-between" style="font-size:0.84rem;margin-bottom:4px;">
+                        <span style="display:inline-flex;align-items:center;gap:6px;">
+                          <span class="fp-cat-dot" style="background:${barColor};"></span>
+                          ${escapeHtml(cat)}
+                        </span>
+                        <span>${fmtMoney(spent)}</span>
+                      </div>
+                      <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${barColor};"></div></div>
                     </div>
-                    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-                  </div>
-                `;
-              })
-              .join("")}
+                  `;
+                })
+                .join("")}
+            </div>
           </div>
+          ${renderCornerPeekShark(catHint)}
         </section>
       `;
     }
@@ -189,8 +330,15 @@ export function renderWidget(widgetId, snapshot, actions) {
     case "goal_progress": {
       const goals = snapshot.goals || [];
       const expandedSet = actions.getExpandedGoals ? actions.getExpandedGoals() : new Set();
+      const maxPct = goals.reduce((m, g) => Math.max(m, Number(g.progress_pct || 0)), 0);
+      const goalHint =
+        goals.length === 0
+          ? "設定第一個小目標，我陪你一起存！"
+          : maxPct >= 60
+          ? "離目標越來越近了，繼續衝刺！"
+          : "這週節奏很棒，繼續保持！";
       return `
-        <section class="card" data-widget="goal_progress">
+        <section class="card fp-card-with-peek" data-widget="goal_progress">
           <div class="card-header">
             <span class="card-title">目前進度</span>
             <button class="btn btn-ghost btn-sm" id="btnAddGoal">+ 新增目標</button>
@@ -258,6 +406,7 @@ export function renderWidget(widgetId, snapshot, actions) {
                     .join("")}
                 </div>`
           }
+          ${renderCornerPeekShark(goalHint)}
         </section>
       `;
     }

@@ -1,16 +1,20 @@
 <!doctype html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Future Pal — Know today. Own tomorrow.</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=20261204r" />
   <link rel="stylesheet" href="mascot.css?v=20261204q" />
   <link rel="stylesheet" href="budgetly.css?v=20261204g" />
 </head>
+
 <body>
   <div id="appShell" class="app-shell">
     <!-- Top Header -->
@@ -23,6 +27,7 @@
         <span class="brand-tagline">Know today. Own tomorrow.</span>
       </div>
       <div class="topbar-actions">
+        <button id="btnGoDashboard" class="toggle-pill active" type="button">🏠 儀表板與 AI 對話</button>
         <div class="view-switcher" role="group" aria-label="視角切換">
           <button id="btnViewCustomer" class="switch-btn active" type="button">個人端</button>
           <button id="btnViewRm" class="switch-btn" type="button">理專端</button>
@@ -79,7 +84,8 @@
   </div>
   <div id="toast" class="toast hidden"></div>
   <!-- Demo console (opened by long-pressing the logo) -->
-  <div id="demoConsoleBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="demoConsoleTitle">
+  <div id="demoConsoleBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="demoConsoleTitle">
     <div id="demoConsole" class="modal-card demo-console">
       <h3 id="demoConsoleTitle" style="margin:0 0 4px;">Demo 演示控制台</h3>
       <p class="muted" style="margin:0 0 12px;font-size:0.84rem;">示範與測試專用功能（長按 Logo 開啟）</p>
@@ -90,10 +96,12 @@
         <button id="btnViewportToggle" class="menu-item" type="button">📱 手機／大螢幕切換</button>
         <button id="btnResetDemo" class="menu-item" type="button">↺ 重置資料</button>
       </div>
-      <div style="text-align:right;margin-top:14px;"><button id="demoConsoleClose" class="btn" type="button">關閉</button></div>
+      <div style="text-align:right;margin-top:14px;"><button id="demoConsoleClose" class="btn" type="button">關閉</button>
+      </div>
     </div>
   </div>
   <script type="module" src="app.js?v=20261204r"></script>
   <script type="module" src="mascot.js?v=20261204q"></script>
 </body>
+
 </html>

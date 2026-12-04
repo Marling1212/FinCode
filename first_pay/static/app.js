@@ -5,7 +5,7 @@
 import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204r";
 import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204r";
 import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204r";
-import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204q";
+import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204r";
 import { bindBudgetlyEvents, renderBudgetlyView } from "./budgetly.js?v=20261204e";
 import { isStaticHost, localApi } from "./local_engine.js?v=20261204r";
 
@@ -423,6 +423,26 @@ function bindViewEvents() {
       snapshot = res.snapshot;
       render();
       showToast(`已記下 ${cat} ${fmtMoney(amount)}`);
+    });
+  }
+
+  // Pop-out shark interaction on main budget card
+  const popoutBtn = document.getElementById("fpPopoutSharkBtn");
+  const popoutQuoteEl = document.getElementById("fpPopoutQuote");
+  if (popoutBtn && popoutQuoteEl) {
+    const quotes = [
+      "這週節奏很棒，繼續保持！",
+      "記下一筆就是理財的開始 ✨",
+      "小紅鯊幫你盯著預算，放心花也放心存！",
+      "每一筆小節省，都在靠近你的目標 🎯",
+    ];
+    let qIdx = 0;
+    popoutBtn.addEventListener("click", () => {
+      qIdx = (qIdx + 1) % quotes.length;
+      popoutQuoteEl.textContent = quotes[qIdx];
+      popoutBtn.classList.remove("is-bouncing");
+      void popoutBtn.offsetWidth;
+      popoutBtn.classList.add("is-bouncing");
     });
   }
 
