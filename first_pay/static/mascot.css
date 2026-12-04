@@ -1,0 +1,289 @@
+/* =========================================================
+   Standalone 3D Clay Sprout Mascot ("First Pay 吉祥物助手")
+   Zero coupling with app.js / styles.css
+   ========================================================= */
+.fp-floating-mascot {
+  position: fixed;
+  right: 18px;
+  bottom: 16px;
+  width: 260px;
+  height: 132px;
+  z-index: 45;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 15%, rgba(241, 250, 245, 0.96) 0%, rgba(225, 241, 232, 0.94) 68%, rgba(214, 234, 223, 0.94) 100%);
+  border: 1px solid #c2ded0;
+  box-shadow: 0 12px 30px rgba(14, 107, 78, 0.16);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  transition: width 0.25s ease, height 0.25s ease, opacity 0.2s ease;
+}
+
+.fp-floating-mascot.is-minimized {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+}
+
+.fp-floating-mascot.is-minimized .mascot-stage-hint {
+  display: none;
+}
+
+.fp-mascot-toggle {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #c7e0d2;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0e6b4e;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.mascot-stage-hint {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  z-index: 4;
+  max-width: 196px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #d5e7dd;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0e6b4e;
+  pointer-events: none;
+}
+
+.mascot-shadow-mover {
+  position: absolute;
+  bottom: 8px;
+  transform: translateX(-50%);
+  transition: left 0.95s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  pointer-events: none;
+}
+
+.mascot-floor-shadow {
+  width: 58px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(14, 107, 78, 0.34) 0%, rgba(14, 107, 78, 0) 72%);
+  transition: transform 0.25s ease;
+}
+
+.mascot-mover {
+  position: absolute;
+  bottom: 10px;
+  width: 88px;
+  height: 96px;
+  transform: translateX(-50%);
+  transition: left 0.95s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.fp-floating-mascot.is-minimized .mascot-mover {
+  left: 50% !important;
+  bottom: 4px;
+  width: 58px;
+  height: 62px;
+}
+
+.fp-floating-mascot.is-minimized .mascot-shadow-mover {
+  left: 50% !important;
+  bottom: 4px;
+}
+
+.mascot-flip {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.28s ease;
+}
+
+.mascot-body-rig {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 90%;
+  animation: mascotBreathe 2.8s ease-in-out infinite;
+}
+
+.mascot-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.mascot-leaves {
+  transform-origin: 60px 34px;
+  animation: mascotLeafIdle 3.2s ease-in-out infinite;
+}
+
+.mascot-arm-left {
+  transform-origin: 28px 66px;
+  transition: transform 0.28s ease;
+}
+
+.mascot-arm-right {
+  transform-origin: 92px 66px;
+  transition: transform 0.28s ease;
+}
+
+.mascot-leg-left {
+  transform-origin: 48px 98px;
+}
+
+.mascot-leg-right {
+  transform-origin: 72px 98px;
+}
+
+.mascot-eye {
+  transform-origin: center 63px;
+  animation: mascotBlink 4.6s ease-in-out infinite;
+}
+
+.mascot-pupil {
+  transition: transform 0.22s ease;
+}
+
+.mascot-happy-eye,
+.mascot-mouth-think,
+.mascot-mouth-happy,
+.mascot-sparkles {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+/* Walking Physics */
+.fp-floating-mascot.is-walking .mascot-body-rig {
+  animation: mascotWalkSway 0.36s ease-in-out infinite;
+}
+.fp-floating-mascot.is-walking .mascot-leg-left {
+  animation: mascotWalkLegA 0.36s ease-in-out infinite;
+}
+.fp-floating-mascot.is-walking .mascot-leg-right {
+  animation: mascotWalkLegB 0.36s ease-in-out infinite;
+}
+.fp-floating-mascot.is-walking .mascot-arm-left {
+  animation: mascotWalkLegB 0.36s ease-in-out infinite;
+}
+.fp-floating-mascot.is-walking .mascot-arm-right {
+  animation: mascotWalkLegA 0.36s ease-in-out infinite;
+}
+
+/* Thinking State (4-10s Bedrock wait) */
+.fp-floating-mascot[data-state="thinking"] .mascot-leaves {
+  animation: mascotLeafThink 0.52s ease-in-out infinite;
+}
+.fp-floating-mascot[data-state="thinking"] .mascot-arm-left {
+  transform: rotate(-68deg) translate(6px, -6px);
+}
+.fp-floating-mascot[data-state="thinking"] .mascot-arm-right {
+  transform: rotate(68deg) translate(-6px, -6px);
+}
+.fp-floating-mascot[data-state="thinking"] .mascot-pupil {
+  transform: translate(1.2px, -2.6px);
+}
+.fp-floating-mascot[data-state="thinking"] .mascot-mouth-idle {
+  opacity: 0;
+}
+.fp-floating-mascot[data-state="thinking"] .mascot-mouth-think {
+  opacity: 1;
+}
+
+/* Happy State (Reply Done / Proposal Applied / Mode Hop) */
+.fp-floating-mascot[data-state="happy"] .mascot-body-rig,
+.fp-floating-mascot[data-state="hop"] .mascot-body-rig {
+  animation: mascotHappyJump 0.65s ease-out 2;
+}
+.fp-floating-mascot[data-state="happy"] .mascot-floor-shadow,
+.fp-floating-mascot[data-state="hop"] .mascot-floor-shadow {
+  animation: mascotShadowJump 0.65s ease-out 2;
+}
+.fp-floating-mascot[data-state="happy"] .mascot-arm-left,
+.fp-floating-mascot[data-state="hop"] .mascot-arm-left {
+  transform: rotate(-118deg) translate(4px, -4px);
+}
+.fp-floating-mascot[data-state="happy"] .mascot-arm-right,
+.fp-floating-mascot[data-state="hop"] .mascot-arm-right {
+  transform: rotate(118deg) translate(-4px, -4px);
+}
+.fp-floating-mascot[data-state="happy"] .mascot-eye,
+.fp-floating-mascot[data-state="happy"] .mascot-mouth-idle {
+  opacity: 0;
+}
+.fp-floating-mascot[data-state="happy"] .mascot-happy-eye,
+.fp-floating-mascot[data-state="happy"] .mascot-mouth-happy,
+.fp-floating-mascot[data-state="happy"] .mascot-sparkles {
+  opacity: 1;
+}
+.fp-floating-mascot[data-state="happy"] .mascot-star {
+  animation: mascotStarPop 0.7s ease-in-out infinite alternate;
+}
+
+@media (max-width: 640px) {
+  .fp-floating-mascot {
+    width: 196px;
+    height: 112px;
+    right: 10px;
+    bottom: 10px;
+  }
+  .mascot-stage-hint {
+    max-width: 145px;
+    font-size: 0.65rem;
+  }
+}
+
+@keyframes mascotBreathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-3.5px) scale(1.015, 0.985); }
+}
+@keyframes mascotLeafIdle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes mascotLeafThink {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes mascotBlink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+@keyframes mascotWalkSway {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-5px) rotate(3deg); }
+}
+@keyframes mascotWalkLegA {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes mascotWalkLegB {
+  0%, 100% { transform: rotate(18deg); }
+  50% { transform: rotate(-18deg); }
+}
+@keyframes mascotHappyJump {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(2px) scale(1.06, 0.92); }
+  55% { transform: translateY(-18px) scale(0.96, 1.05); }
+}
+@keyframes mascotShadowJump {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  55% { transform: scale(0.68); opacity: 0.55; }
+}
+@keyframes mascotStarPop {
+  0% { transform: scale(0.8); opacity: 0.7; }
+  100% { transform: scale(1.18); opacity: 1; }
+}
