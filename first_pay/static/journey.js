@@ -146,7 +146,36 @@ export const journeyState = {
     emergency: false,
   },
   navTab: "home",
+  waterCount: 3,
 };
+
+function renderMascotAvatar() {
+  return `<img src="mascot.png?v=20261204b" alt="First Pay 吉祥物" class="fp-mascot-avatar" />`;
+}
+
+function renderMiniPlantSvg(waterCount) {
+  const stage = Math.min(5, Math.max(1, Math.ceil(((waterCount + 1) / 7) * 5)));
+  const stemHeight = 14 + stage * 6;
+  const leafScale = 0.6 + stage * 0.12;
+  const hasFlower = waterCount >= 6;
+  return `
+    <svg width="68" height="68" viewBox="0 0 140 140" aria-hidden="true" style="flex-shrink:0;">
+      <rect x="8" y="8" width="124" height="124" rx="28" fill="#e6f2ed"/>
+      <circle cx="106" cy="34" r="12" fill="#f2c96d"/>
+      <ellipse cx="70" cy="112" rx="34" ry="7" fill="#c7d5c6"/>
+      <path d="M48 84h44l-6 26H54z" fill="#c48763"/>
+      <rect x="44" y="78" width="52" height="8" rx="3" fill="#d39672"/>
+      <line x1="70" y1="78" x2="70" y2="${78 - stemHeight * 1.4}" stroke="#0e6b4e" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="${70 - 12 * leafScale}" cy="${72 - stemHeight * 0.65}" rx="${11 * leafScale}" ry="${5.5 * leafScale}" transform="rotate(-22 ${70 - 12 * leafScale} ${72 - stemHeight * 0.65})" fill="#6c9a8b"/>
+      <ellipse cx="${70 + 12 * leafScale}" cy="${66 - stemHeight * 0.75}" rx="${11 * leafScale}" ry="${5.5 * leafScale}" transform="rotate(22 ${70 + 12 * leafScale} ${66 - stemHeight * 0.75})" fill="#0e6b4e"/>
+      ${
+        hasFlower
+          ? `<circle cx="70" cy="${78 - stemHeight * 1.4}" r="10" fill="#e87a70"/><circle cx="70" cy="${78 - stemHeight * 1.4}" r="4.5" fill="#f2c96d"/>`
+          : ""
+      }
+    </svg>
+  `;
+}
 
 function fmtNum(n) {
   return Number(n || 0).toLocaleString("zh-TW");
@@ -217,13 +246,24 @@ function renderScreen1Main() {
 
       <div class="fp-mint-card">
         <div class="fp-companion-head">
-          <div class="fp-sprout-avatar">🌱</div>
+          ${renderMascotAvatar()}
           <div class="fp-companion-name">你的理財夥伴</div>
         </div>
         <p class="fp-companion-body">
           上週你問我「第一份薪水要怎麼分」，我一直記著。畢業前花 3 分鐘，我們先一起看看？
         </p>
         <button type="button" class="fp-pill-cta" data-go="plan">好，一起看看</button>
+      </div>
+
+      <div class="fp-card fp-plant-card">
+        <div class="fp-plant-row">
+          ${renderMiniPlantSvg(journeyState.waterCount)}
+          <div class="fp-plant-info">
+            <div class="fp-card-title">我的理財小植物</div>
+            <div class="fp-card-sub">已澆水 ${journeyState.waterCount} / 7 次${journeyState.waterCount >= 6 ? "（開花啦 🌸）" : "・記帳或回顧都能長大"}</div>
+            <button type="button" class="fp-water-btn" id="btnWaterPlant">💧 幫小植物澆水 +1</button>
+          </div>
+        </div>
       </div>
 
       <div class="fp-section-title">我的小目標</div>
@@ -282,7 +322,7 @@ function renderScreen2Payday() {
 
       <div class="fp-mint-card">
         <div class="fp-companion-head">
-          <div class="fp-sprout-avatar">🌱</div>
+          ${renderMascotAvatar()}
           <div class="fp-companion-name">你的理財夥伴</div>
         </div>
         <p class="fp-companion-body">
@@ -401,7 +441,7 @@ function renderScreen4Plan() {
 
       <div class="fp-mint-card">
         <div class="fp-companion-head">
-          <div class="fp-sprout-avatar">🌱</div>
+          ${renderMascotAvatar()}
           <div class="fp-companion-name">你的理財夥伴</div>
         </div>
         <div class="fp-companion-body">
@@ -501,7 +541,7 @@ function renderScreen6Handoff() {
 
       <div class="fp-mint-card">
         <div class="fp-companion-head">
-          <div class="fp-sprout-avatar">🌱</div>
+          ${renderMascotAvatar()}
           <div class="fp-companion-name">下一步</div>
         </div>
         <p class="fp-companion-body">
@@ -678,7 +718,7 @@ function renderScreen8AfterCare() {
 
       <div class="fp-mint-card">
         <div class="fp-companion-head">
-          <div class="fp-sprout-avatar">🌱</div>
+          ${renderMascotAvatar()}
           <div class="fp-companion-name">你的理財夥伴</div>
         </div>
         <p class="fp-companion-body">
@@ -857,4 +897,13 @@ export function bindJourneyEvents(root, rerender, showToast) {
       journeyState.advisorTodos[el.dataset.advTodo] = el.checked;
     });
   });
+
+  const btnWater = root.querySelector("#btnWaterPlant");
+  if (btnWater) {
+    btnWater.addEventListener("click", () => {
+      journeyState.waterCount += 1;
+      rerender();
+      showToast(journeyState.waterCount >= 6 ? "小植物開花囉！🌸" : "已幫理財小植物澆水 +1 💧");
+    });
+  }
 }

@@ -769,6 +769,50 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.86rem;
 }
 
+.fp-mascot-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #ffffff;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(14, 107, 78, 0.16);
+}
+
+.fp-plant-card {
+  padding: 12px 14px;
+}
+
+.fp-plant-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fp-plant-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fp-water-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+  background: var(--mint);
+  color: var(--primary);
+  border: 1px solid #b7dccb;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fp-water-btn:hover {
+  background: #d6ece2;
+}
+
 .fp-companion-name {
   font-weight: 700;
   font-size: 0.9rem;

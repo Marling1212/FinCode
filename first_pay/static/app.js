@@ -2,9 +2,9 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204";
-import { bindJourneyEvents, renderJourneyView } from "./journey.js?v=20261204";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204b";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204b";
+import { bindJourneyEvents, renderJourneyView } from "./journey.js?v=20261204b";
 
 let snapshot = null;
 let currentView = "journey";
@@ -1029,6 +1029,7 @@ async function init() {
       reviews: { daily: { total_expense: 0, today_remaining_budget: 354, count: 0 } },
       dashboard: { mode_configs: { daily: { widgets: [] } } },
       agent_memory: { chat_history: [] },
+      rewards: { water_count: 3, target_count: 7, streak_days: 3, history: [] },
       ai_unlock: { unlocked: true, score: 4, total: 4 },
     };
   }
