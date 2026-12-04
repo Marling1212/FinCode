@@ -2766,3 +2766,43 @@ html.large-plain .chip { min-height: 44px; }
 .nav-dropdowns.single {
   justify-content: flex-start;
 }
+
+/* Brand mark (top bar logo) & Demo console (long-press logo) */
+.brand { align-items: center; }
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--accent-pink);
+  background: #ffffff;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.brand-mark.pressing {
+  transform: scale(0.92);
+  box-shadow: 0 0 0 4px rgba(244, 163, 174, 0.55);
+}
+.brand-mark-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.4) translateY(-4%);
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.demo-console { max-width: 420px; }
+.demo-console-list { display: flex; flex-direction: column; gap: 6px; }
+.demo-console-list .menu-item {
+  background: var(--surface-elevated);
+  padding: 12px 14px;
+}
+.demo-console-list .menu-item:hover { background: var(--primary-soft); }

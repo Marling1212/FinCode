@@ -81,6 +81,67 @@ async function api(path, method = "GET", body = null, opts = {}) {
   }
   return run;
 }
+// Safe basic arithmetic for quick entry ("120+85"): digits and + - * / only, no eval.
+function parseAmountExpr(raw) {
+  const s = String(raw || "")
+    .replace(/[,，\s]/g, "")
+    .replace(/＋/g, "+")
+    .replace(/[－−]/g, "-")
+    .replace(/[×＊xX]/g, "*")
+    .replace(/[÷／]/g, "/");
+  if (!/^[0-9+\-*/.]+$/.test(s)) return null;
+  let i = 0;
+  const num = () => {
+    const m = /^\d+(\.\d+)?/.exec(s.slice(i));
+    if (!m) throw new Error("num");
+    i += m[0].length;
+    return Number(m[0]);
+  };
+  const term = () => {
+    let v = num();
+    while (s[i] === "*" || s[i] === "/") {
+      const op = s[i++];
+      const r = num();
+      v = op === "*" ? v * r : v / r;
+    }
+    return v;
+  };
+  const expr = () => {
+    let v = term();
+    while (s[i] === "+" || s[i] === "-") {
+      const op = s[i++];
+      const r = term();
+      v = op === "+" ? v + r : v - r;
+    }
+    return v;
+  };
+  try {
+    const v = expr();
+    if (i !== s.length || !Number.isFinite(v)) return null;
+    const out = Math.round(v);
+    return out > 0 && out <= 10_000_000 ? out : null;
+  } catch (_e) {
+    return null;
+  }
+}
+function showUndoToast(msg, onUndo) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = `${msg} `;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "復原";
+  btn.style.cssText = "margin-left:8px;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;";
+  btn.addEventListener("click", async () => {
+    clearTimeout(showToast._t);
+    el.classList.add("hidden");
+    await onUndo();
+  });
+  el.appendChild(btn);
+  el.classList.remove("hidden");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), 6000);
+}
 function showToast(msg, force = false) {
   // keep an error toast visible instead of overwriting it with a (wrong) success message
   if (!force && Date.now() - lastApiFailAt < 2000) return;
@@ -181,6 +242,91 @@ function setLargePlain(on) {
     /* private mode: ignore */
   }
 }
+const TRAVEL_CURRENCY_OPTIONS = [
+  ["JPY", "JPY (日圓)"],
+  ["TWD", "TWD (新台幣)"],
+  ["USD", "USD (美元)"],
+  ["KRW", "KRW (韓元)"],
+  ["EUR", "EUR (歐元)"],
+  ["THB", "THB (泰銖)"],
+];
+
+function travelCurrencyOptionsHtml(selected) {
+  const sel = String(selected || "JPY").toUpperCase();
+  const opts = TRAVEL_CURRENCY_OPTIONS.slice();
+  // Keep a previously saved, non-listed currency selectable so it is not silently changed.
+  if (!opts.some(([code]) => code === sel)) opts.push([sel, sel]);
+  return opts
+    .map(([code, label]) => `<option value="${escapeHtml(code)}"${code === sel ? " selected" : ""}>${escapeHtml(label)}</option>`)
+    .join("");
+}
+
+/* Demo console: opened by long-pressing the top-bar logo (mouse + touch). */
+function setupDemoConsole() {
+  const logo = document.getElementById("brandLogoBtn");
+  const backdrop = document.getElementById("demoConsoleBackdrop");
+  if (!logo || !backdrop) return;
+  const LONG_PRESS_MS = 800;
+  let timer = null;
+  let lastTouchAt = 0;
+  let openedAt = 0;
+
+  const open = () => {
+    closeDemoMenu();
+    openedAt = Date.now();
+    backdrop.classList.remove("hidden");
+  };
+  const close = () => backdrop.classList.add("hidden");
+  const cancel = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    logo.classList.remove("pressing");
+  };
+  const start = () => {
+    cancel();
+    logo.classList.add("pressing");
+    timer = setTimeout(() => {
+      timer = null;
+      logo.classList.remove("pressing");
+      open();
+    }, LONG_PRESS_MS);
+  };
+
+  logo.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    if (Date.now() - lastTouchAt < 800) return; // ignore emulated mouse events after touch
+    start();
+  });
+  ["mouseup", "mouseleave"].forEach((ev) => logo.addEventListener(ev, cancel));
+  logo.addEventListener(
+    "touchstart",
+    () => {
+      lastTouchAt = Date.now();
+      start();
+    },
+    { passive: true }
+  );
+  ["touchend", "touchcancel", "touchmove"].forEach((ev) =>
+    logo.addEventListener(ev, () => {
+      lastTouchAt = Date.now();
+      cancel();
+    }, { passive: true })
+  );
+  // Prevent the mobile browser's long-press context menu / image drag on the logo.
+  logo.addEventListener("contextmenu", (e) => e.preventDefault());
+  logo.addEventListener("dragstart", (e) => e.preventDefault());
+
+  backdrop.addEventListener("click", (e) => {
+    // Ignore the click synthesized when the finger/mouse is released right after opening.
+    if (Date.now() - openedAt < 500) return;
+    if (e.target === backdrop) close();
+  });
+  document.getElementById("demoConsoleClose")?.addEventListener("click", close);
+  backdrop.querySelectorAll(".demo-console-list button").forEach((b) => b.addEventListener("click", close));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+}
 function closeDemoMenu() {
   const d = document.querySelector(".demo-menu");
   if (d) d.removeAttribute("open");
@@ -248,6 +394,13 @@ function bindViewEvents() {
   // Quick Expense Form
   const quickForm = document.getElementById("quickExpenseForm");
   if (quickForm) {
+    let selectedNote = "";
+    document.querySelectorAll("#quickNoteChips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        selectedNote = selectedNote === chip.dataset.note ? "" : chip.dataset.note;
+        document.querySelectorAll("#quickNoteChips .chip").forEach((c) => c.classList.toggle("selected", c.dataset.note === selectedNote));
+      });
+    });
     document.querySelectorAll("#quickCatChips .chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         selectedCategory = chip.dataset.cat;
@@ -257,11 +410,14 @@ function bindViewEvents() {
 
     quickForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const amount = Number(document.getElementById("quickAmountInput").value);
-      if (!amount || amount <= 0) return;
+      const amount = parseAmountExpr(document.getElementById("quickAmountInput").value);
+      if (!amount) {
+        showToast("請輸入有效金額，例如 120 或 120+85", true);
+        return;
+      }
       const cats = snapshot.dashboard?.mode_configs?.[snapshot.active_mode]?.categories || ["食"];
       const cat = selectedCategory || cats[0];
-      const res = await api("/transactions", "POST", { type: "expense", amount, category: cat, note: "快速記帳" });
+      const res = await api("/transactions", "POST", { type: "expense", amount, category: cat, note: selectedNote || "快速記帳" });
       snapshot = res.snapshot;
       render();
       showToast(`已記下 ${cat} ${fmtMoney(amount)}`);
@@ -271,10 +427,22 @@ function bindViewEvents() {
   // Delete Transaction
   document.querySelectorAll("[data-delete-tx]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      const removed = (snapshot.transactions || []).find((t) => t.id === btn.dataset.deleteTx);
       const res = await api(`/transactions/${btn.dataset.deleteTx}`, "DELETE");
       snapshot = res.snapshot;
       render();
-      showToast("已刪除紀錄並重算預算");
+      if (!removed) {
+        showToast("已刪除紀錄並重算預算");
+        return;
+      }
+      showUndoToast("已刪除紀錄並重算預算", async () => {
+        const { type, amount, category, note, mode, timestamp, source } = removed;
+        const back = await api("/transactions", "POST", { type, amount, category, note, mode, timestamp, source });
+        if (back._failed) return;
+        snapshot = back.snapshot;
+        render();
+        showToast("已復原紀錄");
+      });
     });
   });
 
@@ -416,7 +584,7 @@ function bindViewEvents() {
         <form id="travelForm" class="stack">
           <input id="trDest" value="${escapeHtml(tr.destination || "")}" placeholder="目的地" required />
           <input id="trBudget" type="number" value="${tr.budget_amount || 35000}" placeholder="總旅費預算" required />
-          <input id="trCurr" value="${escapeHtml(tr.currency || "JPY")}" placeholder="幣別（如 JPY, TWD, USD）" required />
+          <select id="trCurr" aria-label="幣別" required>${travelCurrencyOptionsHtml(tr.currency || "JPY")}</select>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <input id="trStart" type="date" value="${escapeHtml(tr.start_date || "")}" required />
             <input id="trEnd" type="date" value="${escapeHtml(tr.end_date || "")}" required />
@@ -1303,6 +1471,7 @@ async function init() {
     render();
   });
   document.querySelectorAll(".demo-menu-panel button").forEach((b) => b.addEventListener("click", closeDemoMenu));
+  setupDemoConsole();
   // Close modal on backdrop click
   document.getElementById("modalBackdrop").addEventListener("click", (e) => {
     if (e.target.id === "modalBackdrop") closeModal();

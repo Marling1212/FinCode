@@ -41,6 +41,14 @@ export function renderWidget(widgetId, snapshot, actions) {
       const dailyLimit = forecast.daily_available_budget ?? 0;
       const spentPct = dailyLimit > 0 ? Math.round((todaySpent / dailyLimit) * 100) : 0;
       const recentTx = (snapshot.transactions || []).slice(0, 4);
+      const noteCounts = {};
+      for (const t of snapshot.transactions || []) {
+        const n = String(t.note || "").trim();
+        if (t.type === "expense" && t.mode !== "travel" && n && n !== "快速記帳" && n.length <= 8) noteCounts[n] = (noteCounts[n] || 0) + 1;
+      }
+      const frequentNotes = [
+        ...new Set([...Object.keys(noteCounts).sort((a, b) => noteCounts[b] - noteCounts[a]), "午餐", "飲料", "捷運"]),
+      ].slice(0, 5);
       const selectedCat = actions.getSelectedCategory(categories[0]);
       return `
         <section class="card card-wide" data-widget="daily_budget">
@@ -61,7 +69,7 @@ export function renderWidget(widgetId, snapshot, actions) {
           </div>
           <form id="quickExpenseForm" class="stack" style="margin-top:12px;">
             <div style="display:flex;gap:8px;align-items:center;">
-              <input id="quickAmountInput" type="number" min="1" step="1" placeholder="剛剛花了多少？（例如 120）" required style="flex:1;" />
+              <input id="quickAmountInput" type="text" inputmode="decimal" autocomplete="off" placeholder="剛剛花了多少？（例如 120 或 120+85）" required style="flex:1;" />
               <button type="submit" class="btn btn-primary" style="white-space:nowrap;">記下來</button>
             </div>
             <div class="chip-row" id="quickCatChips">
@@ -71,6 +79,9 @@ export function renderWidget(widgetId, snapshot, actions) {
                     `<button type="button" class="chip ${c === selectedCat ? "selected" : ""}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
                 )
                 .join("")}
+            </div>
+            <div class="chip-row" id="quickNoteChips">
+              ${frequentNotes.map((n) => `<button type="button" class="chip" data-note="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join("")}
             </div>
           </form>
           ${
