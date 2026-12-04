@@ -2,32 +2,72 @@
  * Main Application Controller for First Pay V1.0
  */
 
-import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204b";
-import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204b";
-import { bindJourneyEvents, renderJourneyView } from "./journey.js?v=20261204b";
+import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204c";
+import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204c";
+import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204c";
 
 let snapshot = null;
-let currentView = "journey";
+let currentView = "dashboard";
+let briefPlainByTitle = {};
+let offlineMode = false;
 let selectedCategory = null;
 let pendingGoalDraft = null;
 let pendingExpenseDraft = null;
 
-async function api(path, method = "GET", body = null) {
-  const opts = { method, headers: { "Content-Type": "application/json" } };
-  if (body !== null) opts.body = JSON.stringify(body);
-  const res = await fetch(path, opts);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "API Error");
-  return data;
+const API_TIMEOUT_MS = 12000;
+const inflightWrites = new Map();
+let lastApiFailAt = 0;
+/**
+ * Never throws. On timeout / network / server errors it shows a friendly toast and returns the CURRENT
+ * snapshot (plus _failed:true) so every caller can keep doing `snapshot = res.snapshot; render()`.
+ * Identical in-flight writes are shared, so double-clicks cannot create duplicate records.
+ */
+async function api(path, method = "GET", body = null, opts = {}) {
+  const key = method === "GET" ? "" : `${method} ${path} ${JSON.stringify(body)}`;
+  if (key && inflightWrites.has(key)) return inflightWrites.get(key);
+  const run = (async () => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+    try {
+      const init = { method, headers: { "Content-Type": "application/json" }, signal: ctrl.signal };
+      if (body !== null) init.body = JSON.stringify(body);
+      const res = await fetch(path, init);
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_e) {
+        data = null;
+      }
+      if (!res.ok || data === null) throw new Error((data && data.error) || `HTTP ${res.status}`);
+      return data;
+    } catch (err) {
+      lastApiFailAt = Date.now();
+      const msg =
+        err && err.name === "AbortError"
+          ? "連線有點慢，已保留目前畫面，請稍後再試一次"
+          : "暫時連不上，已保留目前畫面，請再試一次";
+      if (!opts.silent) showToast(msg, true);
+      return { ...(snapshot || {}), snapshot, _failed: true, error: msg };
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  if (key) {
+    inflightWrites.set(key, run);
+    run.then(() => inflightWrites.delete(key));
+  }
+  return run;
 }
-
-function showToast(msg) {
+function showToast(msg, force = false) {
+  // keep an error toast visible instead of overwriting it with a (wrong) success message
+  if (!force && Date.now() - lastApiFailAt < 2000) return;
   const el = document.getElementById("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove("hidden");
-  setTimeout(() => el.classList.add("hidden"), 2800);
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add("hidden"), 2800);
 }
-
 function openModal(html) {
   const backdrop = document.getElementById("modalBackdrop");
   const card = document.getElementById("modalCard");
@@ -46,6 +86,7 @@ function renderDashboardView() {
     .map((wId) =>
       renderWidget(wId, snapshot, {
         getSelectedCategory: (fallback) => selectedCategory || fallback,
+        getBriefPlain: (title) => briefPlainByTitle[title] || null,
       })
     )
     .join("");
@@ -64,7 +105,7 @@ function renderDashboardView() {
       <aside class="card chat-panel">
         <div class="card-header">
           <div class="mascot-header">
-            <img src="/mascot.png" alt="First Pay 吉祥物" class="mascot-avatar" />
+            <img src="mascot.png?v=20261204b" alt="First Pay 吉祥物" class="mascot-avatar" />
             <div>
               <span class="card-title">First Pay 吉祥物助手</span>
               <div class="card-sub">AI 理解需求 · 程式精準計算（解鎖度 ${aiUnlock.score}/${aiUnlock.total}）</div>
@@ -152,8 +193,25 @@ function renderDashboardView() {
   `;
 }
 
+function setLargePlain(on) {
+  document.documentElement.classList.toggle("large-plain", on);
+  const btn = document.getElementById("btnLargePlain");
+  if (btn) btn.setAttribute("aria-pressed", String(on));
+  try {
+    localStorage.setItem("fp_large_plain", on ? "1" : "0");
+  } catch (_e) {
+    /* private mode: ignore */
+  }
+}
+function closeDemoMenu() {
+  const d = document.querySelector(".demo-menu");
+  if (d) d.removeAttribute("open");
+}
 function render() {
   if (!snapshot) return;
+  const isRm = currentView === "journey" && journeyState.screen === "advisor";
+  document.getElementById("btnViewRm")?.classList.toggle("active", isRm);
+  document.getElementById("btnViewCustomer")?.classList.toggle("active", !isRm);
 
   // Update Mode Tabs
   document.querySelectorAll(".mode-tab").forEach((btn) => {
@@ -603,22 +661,52 @@ function bindViewEvents() {
   });
 
   document.querySelectorAll("[data-learn-topic]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      await api("/api/learning/records", "POST", {
-        topic_id: btn.dataset.learnTopic,
-        topic_title: btn.dataset.learnTitle,
-        category: btn.dataset.learnCat,
-        duration_minutes: Number(btn.dataset.learnMins || 5),
-        completed: true,
-        understanding_status: "understood",
-      });
-      await api("/rewards/claim", "POST", { event_id: `learn_${btn.dataset.learnTopic}` });
-      snapshot = await api("/state");
-      render();
-      showToast(`已完成「${btn.dataset.learnTitle}」學習並獲得花園成長回饋！`);
+    btn.addEventListener("click", () => {
+      const topic = (snapshot.investment_discovery?.topics || []).find((t) => t.topic_id === btn.dataset.learnTopic);
+      const points = topic?.lesson || [];
+      openModal(`
+        <h3>${escapeHtml(btn.dataset.learnTitle)}</h3>
+        <p class="muted" style="margin:4px 0 10px;">約 ${escapeHtml(btn.dataset.learnMins || "5")} 分鐘，用生活的角度認識這個行業。</p>
+        <ol class="lesson-list">${points.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ol>
+        <p class="muted" style="margin-top:10px;">這是學習用的介紹，不代表適合你投資，也不是買賣建議。</p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+          <button type="button" class="btn" id="lessonCloseBtn">先不要</button>
+          <button type="button" class="btn btn-primary" id="lessonDoneBtn">我看完了，記錄進度</button>
+        </div>
+      `);
+      document.getElementById("lessonCloseBtn").onclick = closeModal;
+      document.getElementById("lessonDoneBtn").onclick = async () => {
+        closeModal();
+        const rec = await api("/api/learning/records", "POST", {
+          topic_id: btn.dataset.learnTopic,
+          topic_title: btn.dataset.learnTitle,
+          category: btn.dataset.learnCat,
+          duration_minutes: Number(btn.dataset.learnMins || 5),
+          completed: true,
+          understanding_status: "understood",
+        });
+        if (rec._failed) return;
+        await api("/rewards/claim", "POST", { event_id: `learn_${btn.dataset.learnTopic}` });
+        const fresh = await api("/state");
+        if (!fresh._failed) snapshot = fresh;
+        render();
+        showToast(`已記錄「${btn.dataset.learnTitle}」的學習進度`);
+      };
     });
   });
-
+  const btnBriefAi = document.getElementById("btnBriefPlainAi");
+  if (btnBriefAi) {
+    btnBriefAi.addEventListener("click", async () => {
+      btnBriefAi.disabled = true;
+      btnBriefAi.textContent = "AI 整理中…";
+      const res = await api("/api/agent/investment-brief", "POST", { plain: true });
+      if (!res._failed && Array.isArray(res.items)) {
+        briefPlainByTitle = Object.fromEntries(res.items.map((it) => [it.title, it.plain_text]));
+        showToast(res.plain_provider === "aws_bedrock" ? "已用 AI 換成更口語的說法" : "AI 暫時忙線，先用內建的白話說明");
+      }
+      render();
+    });
+  }
   // Weekly Adaptation Trigger from Reviews View
   const btnWeekly = document.getElementById("btnTriggerWeeklyAdapt");
   if (btnWeekly) {
@@ -1017,9 +1105,9 @@ function showEveningLoopModal() {
 }
 
 async function init() {
-  try {
-    snapshot = await api("/state");
-  } catch (_err) {
+  const first = await api("/state", "GET", null, { silent: true });
+  if (first._failed) {
+    offlineMode = true;
     // Static hosting fallback (e.g., GitHub Pages) so the 8-screen UI/UX works offline
     snapshot = {
       active_mode: "daily",
@@ -1029,11 +1117,13 @@ async function init() {
       reviews: { daily: { total_expense: 0, today_remaining_budget: 354, count: 0 } },
       dashboard: { mode_configs: { daily: { widgets: [] } } },
       agent_memory: { chat_history: [] },
-      rewards: { water_count: 3, target_count: 7, streak_days: 3, history: [] },
       ai_unlock: { unlocked: true, score: 4, total: 4 },
     };
+    currentView = "journey";
+  } else {
+    snapshot = first;
   }
-
+  if (localStorage.getItem("fp_large_plain") === "1") setLargePlain(true);
   // Topbar Global Controls
   document.getElementById("btnViewportToggle").addEventListener("click", () => {
     document.getElementById("appShell").classList.toggle("mobile-preview");
@@ -1068,6 +1158,27 @@ async function init() {
     });
   });
 
+  // Header: large-plain toggle, customer / RM switch, demo tools menu
+  document.getElementById("btnLargePlain").addEventListener("click", () => {
+    setLargePlain(!document.documentElement.classList.contains("large-plain"));
+  });
+  document.getElementById("btnViewCustomer").addEventListener("click", () => {
+    if (currentView === "journey") currentView = "dashboard";
+    render();
+  });
+  document.getElementById("btnViewRm").addEventListener("click", () => {
+    journeyState.screen = "advisor";
+    currentView = "journey";
+    render();
+  });
+  document.getElementById("btnJourney").addEventListener("click", () => {
+    journeyState.screen = "main";
+    journeyState.navTab = "home";
+    currentView = "journey";
+    closeDemoMenu();
+    render();
+  });
+  document.querySelectorAll(".demo-menu-panel button").forEach((b) => b.addEventListener("click", closeDemoMenu));
   // Close modal on backdrop click
   document.getElementById("modalBackdrop").addEventListener("click", (e) => {
     if (e.target.id === "modalBackdrop") closeModal();
