@@ -514,6 +514,33 @@ input:focus, select:focus, textarea:focus {
   gap: 18px;
 }
 
+.fp-screen-dropdown {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+}
+
+.fp-screen-panel {
+  gap: 10px;
+  padding: 12px;
+}
+
+.fp-screen-panel .fp-screen-group {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.fp-screen-panel .fp-group-tag {
+  margin: 0 0 2px 4px;
+}
+
+.fp-screen-panel .fp-screen-pill {
+  text-align: left;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+}
+
 .fp-screen-bar {
   display: flex;
   flex-wrap: wrap;

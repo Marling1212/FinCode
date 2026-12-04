@@ -220,15 +220,6 @@ function renderScreen1Main() {
         <button type="button" class="fp-icon-btn" title="通知" data-toast="目前沒有新的帳務異常通知">🔔</button>
       </div>
 
-      <button type="button" class="fp-demo-banner" data-go="payday">
-        <div class="fp-amber-circle">↓</div>
-        <div class="fp-demo-text">
-          <strong>Demo：模擬「第一份薪水入帳」</strong>
-          <span>點這裡跳到 7 月 5 日</span>
-        </div>
-        <span class="fp-chevron">›</span>
-      </button>
-
       <div class="fp-card">
         <div class="fp-card-label">本月生活費還剩</div>
         <div class="fp-kpi-row">
@@ -787,30 +778,37 @@ export function renderJourneyView() {
 
   return `
     <div class="fp-journey-wrap">
-      <div class="fp-screen-bar" aria-label="First Pay 8 畫面原型切換">
-        <div class="fp-screen-group">
-          <span class="fp-group-tag">客戶端旅程</span>
-          ${SCREENS.filter((s) => s.group === "client")
-            .map(
-              (s) => `
-              <button type="button" class="fp-screen-pill ${active.id === s.id ? "active" : ""}" data-go="${s.id}">
-                ${s.label}
-              </button>`
-            )
-            .join("")}
+      <details class="nav-dropdown fp-screen-dropdown" aria-label="First Pay 8 畫面原型切換">
+        <summary class="nav-dropdown-trigger">
+          <span class="nav-dropdown-kicker">體驗步驟 ${active.num}/8</span>
+          <strong>${active.label}</strong>
+          <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="nav-dropdown-panel fp-screen-panel">
+          <div class="fp-screen-group">
+            <span class="fp-group-tag">客戶端旅程</span>
+            ${SCREENS.filter((s) => s.group === "client")
+              .map(
+                (s) => `
+                <button type="button" class="fp-screen-pill ${active.id === s.id ? "active" : ""}" data-go="${s.id}">
+                  ${s.label}
+                </button>`
+              )
+              .join("")}
+          </div>
+          <div class="fp-screen-group">
+            <span class="fp-group-tag">銀行端與成交後</span>
+            ${SCREENS.filter((s) => s.group === "bank")
+              .map(
+                (s) => `
+                <button type="button" class="fp-screen-pill ${active.id === s.id ? "active" : ""}" data-go="${s.id}">
+                  ${s.label}
+                </button>`
+              )
+              .join("")}
+          </div>
         </div>
-        <div class="fp-screen-group">
-          <span class="fp-group-tag">銀行端與成交後</span>
-          ${SCREENS.filter((s) => s.group === "bank")
-            .map(
-              (s) => `
-              <button type="button" class="fp-screen-pill ${active.id === s.id ? "active" : ""}" data-go="${s.id}">
-                ${s.label}
-              </button>`
-            )
-            .join("")}
-        </div>
-      </div>
+      </details>
 
       <div class="fp-stage ${isDesktopScreen ? "desktop" : "mobile"}">
         ${isDesktopScreen ? screenHtml : `<div class="fp-phone-frame">${screenHtml}</div>`}
@@ -820,8 +818,19 @@ export function renderJourneyView() {
 }
 
 export function bindJourneyEvents(root, rerender, showToast) {
+  const screenDropdown = root.querySelector(".fp-screen-dropdown");
+  if (screenDropdown) {
+    const closeOnOutside = (e) => {
+      if (screenDropdown.open && !screenDropdown.contains(e.target)) {
+        screenDropdown.removeAttribute("open");
+      }
+    };
+    document.addEventListener("click", closeOnOutside, { once: false });
+  }
+
   root.querySelectorAll("[data-go]").forEach((el) => {
     el.addEventListener("click", () => {
+      screenDropdown?.removeAttribute("open");
       journeyState.screen = el.dataset.go;
       if (el.dataset.bnav) {
         journeyState.navTab = el.dataset.bnav;
