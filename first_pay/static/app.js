@@ -5,7 +5,7 @@
 import { escapeHtml, fmtMoney, renderWidget } from "./widgets.js?v=20261204d";
 import { renderExtrasView, renderGardenView, renderPrivacyView, renderReviewsView } from "./extras.js?v=20261204d";
 import { bindJourneyEvents, journeyState, renderJourneyView } from "./journey.js?v=20261204d";
-import { mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204d";
+import { getForecastStatus, mountMascotStage, renderMascotStage } from "./mascot.js?v=20261204d";
 
 let snapshot = null;
 let currentView = "dashboard";
@@ -15,6 +15,8 @@ let selectedCategory = null;
 let pendingGoalDraft = null;
 let pendingExpenseDraft = null;
 let pendingMascotHappy = false;
+let isMascotLoading = false;
+let mascotMemoryOpen = false;
 
 const API_TIMEOUT_MS = 30000; // Bedrock answers can take ~10s; local fallback is instant
 const inflightWrites = new Map();
@@ -115,7 +117,7 @@ function renderDashboardView() {
           <button class="btn btn-sm" id="btnProposeAdapt">✨ 建議新儀表板</button>
         </div>
 
-        ${renderMascotStage()}
+        ${renderMascotStage(snapshot, { isLoading: isMascotLoading, memoryOpen: mascotMemoryOpen })}
 
         <div class="chat-messages" id="chatMessages">
           ${chatHistory
@@ -437,7 +439,42 @@ function bindViewEvents() {
   }
 
   // Mount interactive 3D mascot stage
-  const mascot = mountMascotStage(document.getElementById("mascotRoamStage"));
+  const mascot = mountMascotStage(document.getElementById("mascotHub") || document.getElementById("mascotRoamStage"), {
+    forecastStatus: getForecastStatus(snapshot),
+    isLoading: isMascotLoading,
+    onMemoryToggle: (open) => {
+      mascotMemoryOpen = open;
+    },
+    onDeleteMemory: async (memId) => {
+      const res = await api("/agent/memory", "PATCH", { action: "delete", id: memId });
+      if (!res._failed) {
+        snapshot = res;
+        render();
+        showToast("已移除該項生活偏好記憶");
+      }
+    },
+    onFillChat: (text) => {
+      const input = document.getElementById("chatInput");
+      if (input) {
+        input.value = text;
+        input.focus();
+      }
+    },
+    onOpenQuickExpense: (fallbackText) => {
+      const quickAmt = document.getElementById("quickAmountInput");
+      if (quickAmt) {
+        quickAmt.scrollIntoView({ behavior: "smooth", block: "center" });
+        quickAmt.focus();
+        showToast("請輸入金額即可極簡記帳！");
+        return;
+      }
+      const input = document.getElementById("chatInput");
+      if (input) {
+        input.value = fallbackText || "午餐 120 元";
+        input.focus();
+      }
+    },
+  });
   if (mascot && pendingMascotHappy) {
     pendingMascotHappy = false;
     mascot.setState("happy");
@@ -449,28 +486,31 @@ function bindViewEvents() {
     const chatInputEl = document.getElementById("chatInput");
     if (chatInputEl && mascot) {
       chatInputEl.addEventListener("input", () => {
-        mascot.setState(chatInputEl.value.trim() ? "thinking" : "idle");
+        if (isMascotLoading) return;
+        mascot.setState(chatInputEl.value.trim() ? "loading" : "idle");
       });
       chatInputEl.addEventListener("focus", () => {
-        if (chatInputEl.value.trim()) mascot.setState("thinking");
+        if (!isMascotLoading && chatInputEl.value.trim()) mascot.setState("loading");
       });
     }
 
     const sendChat = async (text) => {
-      if (mascot) mascot.setState("thinking");
+      isMascotLoading = true;
+      if (mascot) mascot.setLoading(true);
       const submitBtn = document.querySelector("#chatForm button[type=submit]");
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = "思考中…";
       }
       const res = await api("/agent/chat", "POST", { message: text });
+      isMascotLoading = false;
       if (res._failed) {
         // backend unreachable or too slow: api() already showed a toast; keep the screen and the typed text
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.textContent = "送出";
         }
-        if (mascot) mascot.setState("idle");
+        if (mascot) mascot.setLoading(false);
         const keep = document.getElementById("chatInput");
         if (keep) keep.value = text;
         return;
@@ -501,10 +541,16 @@ function bindViewEvents() {
   const btnPropose = document.getElementById("btnProposeAdapt");
   if (btnPropose) {
     btnPropose.addEventListener("click", async () => {
+      isMascotLoading = true;
+      if (mascot) mascot.setLoading(true);
       const res = await api("/dashboard/propose", "POST", {});
-      snapshot = res.snapshot;
+      isMascotLoading = false;
+      if (!res._failed) {
+        snapshot = res.snapshot;
+        pendingMascotHappy = true;
+      }
       render();
-      showToast("已產生個人化儀表板建議");
+      if (!res._failed) showToast("已產生個人化儀表板建議");
     });
   }
 
