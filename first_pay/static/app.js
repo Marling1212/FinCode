@@ -291,19 +291,11 @@ function render() {
     aiSub.textContent = "持倉 · 預報 · 產業學習";
   }
 
-  // Update Section Nav & Page Dropdown Label
+  // Update Section Nav & Dashboard Button
+  document.getElementById("btnGoDashboard")?.classList.toggle("active", currentView === "dashboard");
   document.querySelectorAll(".nav-pill").forEach((btn) => {
-    const isActive = btn.dataset.view === currentView;
-    btn.classList.toggle("active", isActive);
-    if (isActive) {
-      const viewLabelEl = document.getElementById("currentViewLabel");
-      if (viewLabelEl) viewLabelEl.textContent = btn.textContent.trim();
-    }
+    btn.classList.toggle("active", btn.dataset.view === currentView);
   });
-  if (currentView === "journey") {
-    const viewLabelEl = document.getElementById("currentViewLabel");
-    if (viewLabelEl) viewLabelEl.textContent = isRm ? "👔 理專端視角" : "🎓 8 畫面體驗";
-  }
 
   const main = document.getElementById("mainContent");
   if (currentView === "journey") main.innerHTML = renderJourneyView();
@@ -1316,10 +1308,15 @@ async function init() {
     });
   });
 
-  // Section Nav
+  // Section Nav (inside top-right menu) & Direct Dashboard Button
+  document.getElementById("btnGoDashboard")?.addEventListener("click", () => {
+    currentView = "dashboard";
+    closeDemoMenu();
+    render();
+  });
   document.querySelectorAll(".nav-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.getElementById("sectionDropdown")?.removeAttribute("open");
+      closeDemoMenu();
       currentView = btn.dataset.view;
       render();
     });

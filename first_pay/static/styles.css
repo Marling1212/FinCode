@@ -2732,3 +2732,36 @@ html.large-plain .chip { min-height: 44px; }
   flex-shrink: 0;
   overflow: hidden;
 }
+
+
+/* Right-aligned menu & single mode bar refinements */
+.topbar {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.topbar-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.demo-menu-panel {
+  right: 0;
+  left: auto;
+}
+
+#btnGoDashboard.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.demo-menu-panel .nav-pill.active {
+  background: var(--mint);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.nav-dropdowns.single {
+  justify-content: flex-start;
+}
