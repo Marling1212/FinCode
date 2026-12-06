@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capital Alter-Ego — 你的金融知識強化分身</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">Æ</div>
+        <div>
+          <h1>Capital Alter-Ego</h1>
+          <p class="subtitle">不記帳、不說教 — 直接幫你找出閒置資金與最佳配置</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="stance-pills" id="stancePills">
+          <button data-stance="conservative">保守</button>
+          <button data-stance="balanced" class="active">平衡</button>
+          <button data-stance="growth">積極成長</button>
+        </div>
+        <button class="btn-ghost" id="resetBtn" title="重設為預設範例帳戶">重設範例</button>
+      </div>
+    </header>
+
+    <section class="hero-grid" id="heroMetrics">
+      <div class="metric-card accent-amber">
+        <span class="metric-label">每年白白流失的潛在報酬</span>
+        <strong class="metric-value" id="mOpportunityCost">NT$ 0</strong>
+        <span class="metric-sub" id="mRiskFreeMissed">其中零風險活存利息少賺 NT$ 0 / 年</span>
+      </div>
+      <div class="metric-card accent-red">
+        <span class="metric-label">閒置低利現金（&lt; 1% 活存）</span>
+        <strong class="metric-value" id="mLazyCash">NT$ 0</strong>
+        <span class="metric-sub" id="mWeightedApy">目前現金加權年利率 0.00%</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">緊急預備金水位 vs 可投入餘裕</span>
+        <strong class="metric-value" id="mDeployableSurplus">NT$ 0</strong>
+        <span class="metric-sub" id="mLiquidityFloor">安全水位需留 NT$ 0（3 個月開銷）</span>
+      </div>
+      <div class="metric-card accent-emerald">
+        <span class="metric-label">5 年後資產差距（執行 vs 放著不動）</span>
+        <strong class="metric-value" id="mWealthGap5y">+NT$ 0</strong>
+        <span class="metric-sub" id="mWealthGap10y">10 年差距預估 +NT$ 0</span>
+      </div>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="plan">1. 執行清單（該轉去哪）</button>
+      <button class="tab-btn" data-tab="accounts">2. 資產快照（30 秒輸入）</button>
+      <button class="tab-btn" data-tab="ego">3. 問你的金融分身（破除短影音迷思）</button>
+    </nav>
+
+    <main>
+      <!-- TAB 1: ACTION PLAN -->
+      <section class="tab-panel active" id="tab-plan">
+        <div class="panel-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>立即執行清單（具體轉帳與自動扣款）</h2>
+              <span class="badge" id="actionCountBadge">0 項動作</span>
+            </div>
+            <p class="card-desc">系統已自動扣除日常扣款緩衝與緊急預備金，以下每一筆都有明確來源、去向與預估年效益。</p>
+            <div class="action-list" id="actionList"></div>
+          </div>
+
+          <div class="side-stack">
+            <div class="card">
+              <h2>資金結構與 5 年複利對比</h2>
+              <div class="projection-bars" id="projectionBars"></div>
+            </div>
+            <div class="card">
+              <h2>台灣高利數位帳戶上限參考</h2>
+              <p class="card-desc">先把緊急預備金塞滿這些零風險高利帳戶，再談投資。</p>
+              <div class="catalog-list" id="hyCatalogList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ACCOUNTS & SNAPSHOT -->
+      <section class="tab-panel" id="tab-accounts">
+        <div class="panel-grid">
+          <div class="card">
+            <h2>貼上文字一鍵更新（不用記帳）</h2>
+            <p class="card-desc">直接用自然語言貼上你目前的帳戶餘額與月收支，例如：<code>國泰活存 28萬 0.05%, Richart 10萬 1.3%, 006208 5萬, 月薪 5.5萬, 固定開銷 3.2萬</code></p>
+            <textarea id="snapshotInput" rows="3" placeholder="國泰活存 28萬 0.05%, 中信活存 6.5萬 0.05%, Richart 5萬 1.3%, 006208 4萬, 月薪 5.5萬, 固定開銷 3.2萬"></textarea>
+            <div class="row-end">
+              <button class="btn-primary" id="parseSnapshotBtn">解析並重算最佳配置</button>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="card-header">
+              <h2>帳戶明細微調</h2>
+              <button class="btn-secondary" id="addAccountBtn">+ 新增帳戶</button>
+            </div>
+            <div id="accountsEditor" class="accounts-editor"></div>
+          </div>
+
+          <div class="card">
+            <h2>現金流與安全邊際設定</h2>
+            <div class="form-group">
+              <label>每月實領收入（NT$）</label>
+              <input type="number" id="inputIncome" min="0" step="1000" />
+            </div>
+            <div class="form-group">
+              <label>每月固定必要開銷（房租／帳單／基本生活，NT$）</label>
+              <input type="number" id="inputBurn" min="0" step="1000" />
+            </div>
+            <div class="form-group">
+              <label>緊急預備金月數（建議 3–6 個月）</label>
+              <input type="number" id="inputMonths" min="1" max="12" step="1" />
+            </div>
+            <button class="btn-primary full-width" id="saveProfileBtn">儲存設定並重算</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ASK ALTER-EGO -->
+      <section class="tab-panel" id="tab-ego">
+        <div class="card">
+          <h2>問你的金融分身（針對你自己的真實數字回答）</h2>
+          <p class="card-desc">看到 IG Reels / Threads 上有人推高股息、美元定存或各種理財招數？直接問，分身會帶入你目前的帳戶餘額與開銷幫你算清楚。</p>
+          <div class="quick-prompts" id="quickPrompts">
+            <button class="chip" data-q="00878 高股息跟 006208 對我現在的狀況哪個比較好？">00878 vs 006208 哪個適合我？</button>
+            <button class="chip" data-q="銀行都在推美元 4.5% 高利定存，值得我換匯去存嗎？">美元高利定存值得換嗎？</button>
+            <button class="chip" data-q="以我現在的開銷跟存款，到底該留多少現金在身上？">我到底該留多少現金？</button>
+            <button class="chip" data-q="以我現在的帳戶，明天起床第一件事該做什麼？">明天第一件事該做什麼？</button>
+          </div>
+          <div class="ask-row">
+            <input type="text" id="askInput" placeholder="輸入你在短影音看到或想問的任何金融問題..." />
+            <button class="btn-primary" id="askBtn">分析我的狀況</button>
+          </div>
+          <div class="ego-answer hidden" id="egoAnswerBox">
+            <div class="ego-badge" id="egoSourceBadge">Alter-Ego 分析</div>
+            <div class="ego-text" id="egoAnswerText"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ Thumbs.db
 .idea/
 node_modules/
 __pycache__/
+wealth_agent/data/
 
 # Local archives & planning documents
 Fincode43_Prototypes.zip
