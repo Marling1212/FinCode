@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: capital-alter-ego
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python wealth_agent/server.py
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8

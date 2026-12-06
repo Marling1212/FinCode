@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -129,9 +130,13 @@ class WealthHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    env_port = os.environ.get("PORT")
+    default_host = "0.0.0.0" if env_port else "127.0.0.1"
+    default_port = int(env_port) if env_port else 8502
+
     parser = argparse.ArgumentParser(description="Capital Alter-Ego Server")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8502)
+    parser.add_argument("--host", default=default_host)
+    parser.add_argument("--port", type=int, default=default_port)
     args = parser.parse_args()
 
     server = ThreadingHTTPServer((args.host, args.port), WealthHandler)
